@@ -10,10 +10,13 @@ import {
   CalendarRange,
   CheckCircle,
   ChevronDown,
+  ChevronLeft,
   Clock,
   Globe,
+  Lock,
   Mail,
   MoreVertical,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -88,11 +91,18 @@ const fleetCampaigns = [
 ] as const;
 
 const sendingRows = [
-  ['marta.silva@northwind.pt', 'Finance', 'Phished', '9:14 AM', '9:16 AM', '9:17 AM'],
-  ['joao.mendes@northwind.pt', 'Finance', 'Clicked', '9:14 AM', '9:18 AM', '9:19 AM'],
-  ['ana.costa@northwind.pt', 'Finance', 'Opened', '9:14 AM', '9:21 AM', '-'],
-  ['rui.ferreira@northwind.pt', 'Finance', 'Sent', '9:15 AM', '-', '-'],
-  ['ines.rocha@northwind.pt', 'Finance', 'Remediated', '9:15 AM', '9:23 AM', '9:24 AM'],
+  ['marta.silva@yourorg.com', 'Finance', 'Phished', '9:14 AM', '9:16 AM', '9:17 AM'],
+  ['james.walker@yourorg.com', 'Finance', 'Clicked', '9:14 AM', '9:18 AM', '9:19 AM'],
+  ['sofia.garcia@yourorg.com', 'Finance', 'Opened', '9:14 AM', '9:21 AM', '-'],
+  ['rui.ferreira@yourorg.com', 'Finance', 'Sent', '9:15 AM', '-', '-'],
+  ['emma.chen@yourorg.com', 'Operations', 'Opened', '9:15 AM', '9:23 AM', '-'],
+  ['lucas.martinez@yourorg.com', 'Operations', 'Clicked', '9:16 AM', '9:25 AM', '9:26 AM'],
+  ['amelia.brown@yourorg.com', 'Finance', 'Opened', '9:16 AM', '9:27 AM', '-'],
+  ['noah.kim@yourorg.com', 'Operations', 'Sent', '9:17 AM', '-', '-'],
+  ['ines.rocha@yourorg.com', 'Finance', 'Opened', '9:17 AM', '9:31 AM', '-'],
+  ['isabella.rossi@yourorg.com', 'Operations', 'Clicked', '9:18 AM', '9:34 AM', '9:35 AM'],
+  ['liam.johnson@yourorg.com', 'Finance', 'Sent', '9:18 AM', '-', '-'],
+  ['camila.torres@yourorg.com', 'Operations', 'Opened', '9:19 AM', '9:39 AM', '-'],
 ] as const;
 
 type Style = CSSProperties;
@@ -196,8 +206,8 @@ export const F1CampaignCommandCenter = () => {
     fps,
     config: {damping: 18, stiffness: 76, mass: 0.86},
   });
-  const detailIn = fade(frame, 300, 342);
-  const fleetOut = fade(frame, 266, 312);
+  const detailIn = fade(frame, 276, 318);
+  const fleetOut = fade(frame, 268, 318);
 
   return (
     <AbsoluteFill
@@ -215,6 +225,7 @@ export const F1CampaignCommandCenter = () => {
         style={{
           position: 'absolute',
           inset: 0,
+          zIndex: 2,
           transform: `translateY(${(1 - globalIntro) * 22}px) scale(${0.985 + globalIntro * 0.015})`,
           opacity: globalIntro,
         }}
@@ -224,9 +235,9 @@ export const F1CampaignCommandCenter = () => {
             style={{
               position: 'absolute',
               inset: 0,
-              transform: `scale(${1 + fleetOut * 0.026}) translateY(${-fleetOut * 18}px)`,
+              transform: `scale(${1 + fleetOut * 0.018}) translateY(${-fleetOut * 12}px)`,
               opacity: 1 - fleetOut,
-              filter: `blur(${fleetOut * 7}px)`,
+              filter: `blur(${fleetOut * 5}px)`,
             }}
           >
             <CampaignFleetView frame={frame} fps={fps} />
@@ -238,9 +249,9 @@ export const F1CampaignCommandCenter = () => {
             style={{
               position: 'absolute',
               inset: 0,
-              transform: `translateY(${(1 - detailIn) * 28}px) scale(${0.985 + detailIn * 0.015})`,
+              transform: `translateY(${(1 - detailIn) * 18}px) scale(${0.992 + detailIn * 0.008})`,
               opacity: detailIn,
-              filter: `blur(${(1 - detailIn) * 5}px)`,
+              filter: `blur(${(1 - detailIn) * 3}px)`,
             }}
           >
             <CampaignDetailView frame={frame} fps={fps} />
@@ -285,8 +296,7 @@ const AppWindow = ({children}: {children: ReactNode}) => (
       width: '100%',
       height: '100%',
       overflow: 'hidden',
-      background:
-        'linear-gradient(180deg, rgba(24,21,28,0.76), rgba(9,8,14,0.94))',
+      background: 'linear-gradient(180deg, #fbfbfd 0%, #f4f3f8 100%)',
     }}
   >
     <div
@@ -294,7 +304,7 @@ const AppWindow = ({children}: {children: ReactNode}) => (
         position: 'absolute',
         inset: 0,
         background:
-          'radial-gradient(circle at 20% 0%, rgba(167,139,250,0.08), transparent 24%), radial-gradient(circle at 96% 22%, rgba(124,58,237,0.1), transparent 28%)',
+          'radial-gradient(circle at 20% 0%, rgba(167,139,250,0.12), transparent 24%), radial-gradient(circle at 96% 22%, rgba(124,58,237,0.08), transparent 28%)',
         pointerEvents: 'none',
       }}
     />
@@ -640,25 +650,52 @@ const CampaignFleetView = ({frame, fps}: {frame: number; fps: number}) => {
 };
 
 const CameraTransition = ({frame}: {frame: number}) => {
-  const active = fade(frame, 252, 284) * (1 - fade(frame, 302, 342));
+  const active = fade(frame, 248, 282) * (1 - fade(frame, 304, 334));
+  const sweep = smoothStep(248, 326, frame);
+  const veil = smoothBump(frame, 250, 280, 294, 326);
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: interpolate(frame, [252, 302], [38, 0], {
-          extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
-        }),
-        right: 0,
-        top: 0,
-        bottom: 0,
-        pointerEvents: 'none',
-        opacity: active,
-        background:
-          'radial-gradient(circle at 35% 43%, rgba(245,158,11,0.26), rgba(124,58,237,0.12) 18%, transparent 38%)',
-        mixBlendMode: 'screen',
-      }}
-    />
+    <>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          opacity: veil * 0.42,
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.52), rgba(248,247,252,0.34))',
+          backdropFilter: `blur(${active * 0.9}px)`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          width: 420,
+          height: 420,
+          left: interpolate(sweep, [0, 1], [1040, 270]),
+          top: interpolate(sweep, [0, 1], [150, 360]),
+          borderRadius: 999,
+          pointerEvents: 'none',
+          opacity: active,
+          background:
+            'radial-gradient(circle, rgba(167,139,250,0.34) 0%, rgba(255,255,255,0.42) 28%, rgba(124,58,237,0.12) 54%, transparent 72%)',
+          filter: 'blur(10px)',
+          mixBlendMode: 'screen',
+          transform: `translate(-50%, -50%) scale(${0.72 + sweep * 0.48})`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          opacity: active * 0.32,
+          background:
+            'linear-gradient(110deg, transparent 16%, rgba(255,255,255,0.5) 38%, rgba(167,139,250,0.22) 50%, transparent 72%)',
+          transform: `translateX(${interpolate(sweep, [0, 1], [-340, 360])}px)`,
+          mixBlendMode: 'screen',
+        }}
+      />
+    </>
   );
 };
 
@@ -774,82 +811,143 @@ const ThemedPointerHand = () => (
 
 const CampaignDetailView = ({frame, fps}: {frame: number; fps: number}) => {
   const local = frame - 270;
-  const chartProgress = fade(frame, 318, 420);
-  const completion = fade(frame, 342, 430);
+  const targetGroupsOpen = smoothBump(frame, 345, 360, 388, 405);
+  const pageScroll = smoothStep(442, 500, frame);
+  const scrollY = 432 * pageScroll;
+  const chartProgress = fade(frame, 350, 462);
+  const completion = fade(frame, 360, 462);
+  const light = detailLight;
 
   return (
-    <div style={{position: 'absolute', inset: 0}}>
-      <TopChrome title="Unusual Sign-in Attempt" section="Campaign Details" />
-      <div style={{padding: '42px 72px 52px'}}>
-        <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start'}}>
-          <div>
-            <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
-              <h1 style={pageTitleStyle}>Unusual Sign-in Attempt</h1>
-              <StatusChip status="Running" accent={colors.amber} large />
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: '#ffffff',
+        color: light.text,
+      }}
+    >
+      <div
+        style={{
+          padding: '14px 44px 34px',
+          transform: `translateY(${-scrollY}px)`,
+          transition: 'none',
+        }}
+      >
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 28}}>
+          <div style={{display: 'flex', alignItems: 'center', gap: 18, minWidth: 0}}>
+            <div
+              style={{
+                width: 54,
+                height: 54,
+                borderRadius: 999,
+                border: `1px solid ${light.border}`,
+                background: light.card,
+                color: '#777482',
+                display: 'grid',
+                placeItems: 'center',
+                boxShadow: '0 6px 14px rgba(15,23,42,0.035)',
+              }}
+            >
+              <ChevronLeft size={24} strokeWidth={2.2} />
             </div>
-            <p style={pageSubheadStyle}>
-              Account security lure tracking opens, clicks, and credential submissions.
-            </p>
+            <div style={{minWidth: 0}}>
+              <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
+                <h1 style={detailTitleStyle}>Unusual Sign-in Attempt</h1>
+                <DetailStatusBadge />
+              </div>
+            </div>
           </div>
-          <div style={{display: 'flex', gap: 12}}>
-            <Pill muted>Refresh</Pill>
-            <Pill>Finance Department</Pill>
+          <div style={{display: 'flex', alignItems: 'center', gap: 12}}>
+            <LightDetailButton icon={<RefreshCw size={16} />}>Refresh</LightDetailButton>
+            <LightDetailButton muted icon={<Pencil size={16} />}>
+              Edit campaign
+            </LightDetailButton>
           </div>
         </div>
 
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14, marginTop: 16}}>
-          <DetailInfo label="Start" value="Today, 9:14 AM" frame={local} delay={0} />
-          <DetailInfo label="Send interval" value="Every 3 minutes" frame={local} delay={12} />
-          <DetailInfo label="Targeted users" value="642 recipients" frame={local} delay={24} />
+        <SectionRule title="Details" />
+
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14}}>
+          <LightDetailInfo label="Start" value="04/04/2026, 09:14" frame={local} delay={0} />
+          <LightDetailInfo label="End" value="06/04/2026, 18:00" frame={local} delay={8} />
+          <LightDetailInfo label="Send interval" value="Every 3 minute(s)" frame={local} delay={16} />
         </div>
 
-        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 18, marginTop: 15}}>
-          <MetricCard
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: 14,
+            marginTop: 14,
+            alignItems: 'start',
+          }}
+        >
+          <TargetGroupsCard open={targetGroupsOpen} frame={local} delay={24} />
+          <SummaryCard title="Phishing kits: 1" body="Unusual sign-in attempt detected" frame={local} delay={32} />
+          <SummaryCard title="Sending profiles: 1" body="Security Team <security@yourorg.com>" frame={local} delay={40} />
+        </div>
+
+        <SectionRule title="Stats" />
+
+        <div style={{display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 14}}>
+          <LightStatDisplay
             frame={frame}
-            start={288}
+            start={318}
             label="Open Rate"
-            value={`${percent(frame, 288, 390, 60.9).toFixed(1)}%`}
+            value={`${percent(frame, 350, 462, 60.90).toFixed(2)}%`}
           />
-          <MetricCard
+          <LightStatDisplay
             frame={frame}
-            start={304}
+            start={326}
             label="Click Rate"
-            value={`${percent(frame, 304, 404, 7.3).toFixed(1)}%`}
-            tone="amber"
+            value={`${percent(frame, 362, 462, 7.32).toFixed(2)}%`}
           />
-          <MetricCard
+          <LightStatDisplay
             frame={frame}
-            start={320}
+            start={334}
             label="Phish Rate"
-            value={`${percent(frame, 320, 418, 2.1).toFixed(1)}%`}
-            tone="red"
+            value={`${percent(frame, 374, 462, 2.18).toFixed(2)}%`}
           />
         </div>
 
-        <div style={{display: 'grid', gridTemplateColumns: '1.36fr .78fr', gap: 20, marginTop: 16}}>
+        <div style={{display: 'grid', gridTemplateColumns: '1.82fr 1fr', gap: 14, marginTop: 14}}>
           <ActivityBarChart progress={chartProgress} />
           <CompletionDonut progress={completion} frame={frame} />
         </div>
 
+        <SectionRule title="Email sendings" compact />
         <SendingsTable frame={frame} fps={fps} />
       </div>
+      <DetailCursorLayer frame={frame} />
     </div>
   );
 };
 
-const pageTitleStyle: Style = {
-  margin: 0,
-  fontSize: 36,
-  lineHeight: 1,
-  letterSpacing: -1.2,
-  fontWeight: 760,
+const detailLight = {
+  bg: '#ffffff',
+  card: '#ffffff',
+  surface: '#ffffff',
+  surfaceSubtle: '#f8fafc',
+  text: '#020617',
+  muted: '#475569',
+  border: '#e2e8f0',
 };
 
-const pageSubheadStyle: Style = {
-  margin: '9px 0 0',
+const detailTitleStyle: Style = {
+  margin: 0,
+  fontSize: 34,
+  lineHeight: 1,
+  letterSpacing: 0,
+  fontWeight: 760,
+  color: detailLight.text,
+};
+
+const detailSubheadStyle: Style = {
+  margin: '7px 0 0',
   fontSize: 15,
   lineHeight: 1.35,
-  color: 'rgba(237,237,237,0.52)',
+  color: '#64748b',
 };
 
 const bodyCellStyle: Style = {
@@ -1035,6 +1133,392 @@ const Pill = ({
   </div>
 );
 
+const SectionRule = ({title, compact = false}: {title: string; compact?: boolean}) => (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 16,
+      margin: compact ? '18px 0 16px' : '25px 0 20px',
+    }}
+  >
+    <span
+      style={{
+        fontSize: 14,
+        fontWeight: 580,
+        color: colors.primary,
+        textTransform: 'uppercase',
+        letterSpacing: 1.7,
+      }}
+    >
+      {title}
+    </span>
+    <span style={{height: 1, flex: 1, background: colors.primarySoft}} />
+  </div>
+);
+
+const DetailStatusBadge = () => (
+  <span
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 7,
+      borderRadius: 999,
+      border: '1px solid rgba(245,158,11,0.3)',
+      background: 'rgba(245,158,11,0.08)',
+      color: colors.amber,
+      padding: '6px 13px',
+      fontSize: 12,
+      fontWeight: 760,
+      textTransform: 'uppercase',
+      letterSpacing: 0.7,
+    }}
+  >
+    <Lock size={13} />
+    running
+  </span>
+);
+
+const LightDetailButton = ({
+  children,
+  icon,
+  muted = false,
+}: {
+  children: ReactNode;
+  icon?: ReactNode;
+  muted?: boolean;
+}) => (
+  <div
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      height: 44,
+      padding: '0 17px',
+      borderRadius: 16,
+      border: muted ? '1px solid transparent' : `1px solid ${detailLight.border}`,
+      background: muted ? '#f1f3f6' : detailLight.card,
+      color: muted ? '#a8adb7' : '#475569',
+      fontSize: 15,
+      fontWeight: 700,
+      opacity: muted ? 0.74 : 1,
+    }}
+  >
+    {icon}
+    {children}
+  </div>
+);
+
+const LightDetailInfo = ({
+  label,
+  value,
+  frame,
+  delay,
+}: {
+  label: string;
+  value: string;
+  frame: number;
+  delay: number;
+}) => {
+  const inValue = spring({
+    frame: frame - delay,
+    fps: 30,
+    config: {damping: 18, stiffness: 110},
+  });
+  return (
+    <div
+      style={{
+        border: `1px solid ${detailLight.border}`,
+        borderRadius: 18,
+        padding: '24px 24px',
+        background: detailLight.surface,
+        opacity: inValue,
+        transform: `translateY(${(1 - inValue) * 10}px)`,
+      }}
+    >
+      <div style={{fontSize: 15, color: '#475569', fontWeight: 400}}>{label}</div>
+      <div style={{fontSize: 16, marginTop: 9, fontWeight: 520, color: detailLight.text}}>{value}</div>
+    </div>
+  );
+};
+
+const DetailCursorLayer = ({frame}: {frame: number}) => {
+  const startPoint = {x: 1396, y: 118};
+  const hoverPoint = {x: 502, y: 306};
+  const driftPoint = {x: 490, y: 302};
+  const travelProgress = easeInOutCubic((frame - 314) / 31);
+  const firstPosition = cubicPoint(
+    startPoint,
+    {x: 1268, y: 128},
+    {x: 780, y: 220},
+    hoverPoint,
+    travelProgress,
+  );
+  const holdDrift = smoothStep(360, 388, frame);
+  const x = interpolate(holdDrift, [0, 1], [firstPosition.x, driftPoint.x]);
+  const y = interpolate(holdDrift, [0, 1], [firstPosition.y, driftPoint.y]);
+  const opacity = fade(frame, 308, 322) * (1 - fade(frame, 404, 426));
+  const pointerActive = frame >= 338;
+  const clickFrames = [345, 388];
+  const clickPulse = Math.max(
+    ...clickFrames.map((clickFrame) => smoothBump(frame, clickFrame - 4, clickFrame + 1, clickFrame + 3, clickFrame + 14)),
+  );
+  const cursorPress = Math.max(
+    ...clickFrames.map((clickFrame) => smoothBump(frame, clickFrame - 2, clickFrame, clickFrame + 1, clickFrame + 7)),
+  );
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        opacity,
+        zIndex: 60,
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          width: 58,
+          height: 58,
+          borderRadius: 999,
+          border: '3px solid rgba(124,58,237,0.42)',
+          background: 'rgba(124,58,237,0.1)',
+          opacity: clickPulse,
+          transform: `translate(-29px, -29px) scale(${0.58 + clickPulse * 0.72})`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          opacity: pointerActive ? 1 : 0,
+          transform: `translate(-30px, -4px) scale(${(1 - cursorPress * 0.08)}) rotate(${cursorPress * -3}deg)`,
+          transformOrigin: '30px 4px',
+          filter: 'drop-shadow(0 13px 18px rgba(27,23,43,0.24))',
+        }}
+      >
+        <ThemedPointerHand />
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          opacity: pointerActive ? 0 : 1,
+          transform: `translate(-11px, -10px) scale(${2.55 * (1 - cursorPress * 0.06)}) rotate(${cursorPress * -2}deg)`,
+          transformOrigin: '11px 10px',
+          filter: 'drop-shadow(0 10px 14px rgba(27,23,43,0.2))',
+        }}
+      >
+        <ThemedArrowCursor />
+      </div>
+    </div>
+  );
+};
+
+const TargetGroupsCard = ({
+  open,
+  frame,
+  delay,
+}: {
+  open: number;
+  frame: number;
+  delay: number;
+}) => {
+  const inValue = spring({
+    frame: frame - delay,
+    fps: 30,
+    config: {damping: 18, stiffness: 110},
+  });
+  const rowReveal = easeOutCubic(clamp01((open - 0.24) / 0.68));
+  return (
+    <div
+      style={{
+        border: `1px solid ${detailLight.border}`,
+        borderRadius: 18,
+        height: 104 + open * 188,
+        background: detailLight.card,
+        boxShadow: 'none',
+        opacity: inValue,
+        transform: `translateY(${(1 - inValue) * 10}px)`,
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          height: 104,
+          padding: '0 32px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 18,
+        }}
+      >
+        <div style={{minWidth: 0}}>
+          <div style={{fontSize: 20, color: detailLight.text, fontWeight: 690}}>Target groups: 2</div>
+          <div style={{fontSize: 15, color: '#64748b', marginTop: 11}}>Targeted users: 642</div>
+        </div>
+        <ChevronDown
+          size={22}
+          color={colors.primary}
+          strokeWidth={2.1}
+          style={{transform: `rotate(${open * 180}deg)`}}
+        />
+      </div>
+      <div
+        style={{
+          borderTop: `1px solid ${detailLight.border}`,
+          padding: '25px 32px 28px',
+          opacity: rowReveal,
+          transform: `translateY(${(1 - rowReveal) * -8}px)`,
+        }}
+      >
+        <TargetGroupRow name="Finance Department" members="426 members" reveal={rowReveal} delay={0} />
+        <TargetGroupRow name="Operations Team" members="216 members" reveal={rowReveal} delay={0.14} />
+      </div>
+    </div>
+  );
+};
+
+const TargetGroupRow = ({
+  name,
+  members,
+  reveal,
+  delay,
+}: {
+  name: string;
+  members: string;
+  reveal: number;
+  delay: number;
+}) => {
+  const rowIn = easeOutCubic(clamp01((reveal - delay) / 0.72));
+  return (
+    <div
+      style={{
+        height: 52,
+        border: `1px solid ${detailLight.border}`,
+        borderRadius: 14,
+        padding: '0 18px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        background: '#ffffff',
+        marginTop: delay === 0 ? 0 : 16,
+        opacity: rowIn,
+        transform: `translateY(${(1 - rowIn) * 8}px)`,
+      }}
+    >
+      <span style={{fontSize: 15, color: colors.primary, textDecoration: 'underline', fontWeight: 560}}>
+        {name}
+      </span>
+      <span style={{fontSize: 14, color: detailLight.muted, fontWeight: 500}}>{members}</span>
+    </div>
+  );
+};
+
+const SummaryCard = ({
+  title,
+  subtitle,
+  frame,
+  delay,
+}: {
+  title: string;
+  subtitle?: string;
+  body: string;
+  frame: number;
+  delay: number;
+}) => {
+  const inValue = spring({
+    frame: frame - delay,
+    fps: 30,
+    config: {damping: 18, stiffness: 110},
+  });
+  return (
+    <div
+      style={{
+        border: `1px solid ${detailLight.border}`,
+        borderRadius: 18,
+        minHeight: 104,
+        padding: '0 32px',
+        background: detailLight.card,
+        boxShadow: 'none',
+        opacity: inValue,
+        transform: `translateY(${(1 - inValue) * 10}px)`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 18,
+      }}
+    >
+      <div style={{minWidth: 0}}>
+        <div style={{fontSize: 20, color: detailLight.text, fontWeight: 690}}>{title}</div>
+        {subtitle ? <div style={{fontSize: 15, color: '#64748b', marginTop: 11}}>{subtitle}</div> : null}
+      </div>
+      <ChevronDown size={22} color={colors.primary} strokeWidth={2.1} />
+    </div>
+  );
+};
+
+const LightStatDisplay = ({
+  frame,
+  start,
+  label,
+  value,
+}: {
+  frame: number;
+  start: number;
+  label: string;
+  value: string;
+}) => {
+  const active = spring({
+    frame: frame - start,
+    fps: 30,
+    config: {damping: 18, stiffness: 105},
+  });
+  return (
+    <div
+      style={{
+        border: `1px solid ${detailLight.border}`,
+        borderRadius: 18,
+        padding: '31px 28px',
+        background: detailLight.card,
+        opacity: active,
+        transform: `translateY(${(1 - active) * 12}px)`,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 14,
+          color: detailLight.muted,
+          textTransform: 'uppercase',
+          letterSpacing: 1.55,
+          fontWeight: 580,
+        }}
+      >
+        {label}
+      </div>
+      <div
+        style={{
+          marginTop: 14,
+          fontSize: 49,
+          lineHeight: 1,
+          fontWeight: 430,
+          color: colors.primary,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {value}
+      </div>
+    </div>
+  );
+};
+
 const MetricCard = ({
   frame,
   start,
@@ -1197,11 +1681,11 @@ const DetailInfo = ({
 };
 
 const chartData = [
-  {label: 'Sent', value: 642, color: colors.primarySoft},
-  {label: 'Opened', value: 391, color: colors.blue},
-  {label: 'Clicked', value: 47, color: colors.amber},
   {label: 'Phished', value: 14, color: colors.red},
-  {label: 'Failed', value: 3, color: colors.muted},
+  {label: 'Clicked', value: 47, color: colors.primary},
+  {label: 'Opened', value: 391, color: colors.primary},
+  {label: 'Sent', value: 642, color: colors.primary},
+  {label: 'Failed', value: 3, color: colors.red},
 ] as const;
 
 const ActivityBarChart = ({progress}: {progress: number}) => {
@@ -1209,53 +1693,77 @@ const ActivityBarChart = ({progress}: {progress: number}) => {
   return (
     <section
       style={{
-        border: `1px solid ${colors.border}`,
+        border: `1px solid ${detailLight.border}`,
         borderRadius: 22,
-        padding: '18px 24px',
-        height: 224,
-        background: 'rgba(8,7,13,0.58)',
+        padding: '28px 30px 30px',
+        height: 300,
+        background: detailLight.card,
       }}
     >
       <div>
-        <h2 style={{margin: 0, fontSize: 22, letterSpacing: -0.35}}>Campaign activity</h2>
-        <p style={{margin: '5px 0 0', color: 'rgba(237,237,237,0.46)', fontSize: 12}}>
+        <h2 style={{margin: 0, fontSize: 22, letterSpacing: 0, color: detailLight.text, fontWeight: 700}}>
+          Campaign activity
+        </h2>
+        <p style={{margin: '8px 0 0', color: detailLight.muted, fontSize: 15}}>
           Sent, engagement, and outcome totals for this campaign.
         </p>
       </div>
-      <div style={{display: 'grid', gap: 10, marginTop: 17}}>
+      <div style={{position: 'relative', display: 'grid', gap: 8, marginTop: 18}}>
+        {[0, 1, 2, 3, 4].map((line) => (
+          <div
+            key={line}
+            style={{
+              position: 'absolute',
+              left: `calc(92px + ${line * 20}% - ${line * 32}px)`,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              backgroundImage: `repeating-linear-gradient(to bottom, ${detailLight.border} 0 6px, transparent 6px 12px)`,
+              opacity: 0.85,
+              pointerEvents: 'none',
+            }}
+          />
+        ))}
         {chartData.map((item, index) => {
           const rowProgress = clamp01((progress - index * 0.08) / 0.72);
-          const width = (item.value / max) * 100 * rowProgress;
+          const width = (item.value / max) * 100 * easeOutCubic(rowProgress);
+          const visualWidth = item.value > 0 ? Math.max(width, 2.4) : 0;
           return (
             <div
               key={item.label}
               style={{
                 display: 'grid',
-                gridTemplateColumns: '74px 1fr 54px',
+                gridTemplateColumns: '82px 1fr 60px',
                 alignItems: 'center',
                 gap: 14,
+                position: 'relative',
               }}
             >
-              <span style={{fontSize: 13, color: 'rgba(237,237,237,0.56)'}}>{item.label}</span>
+              <span style={{fontSize: 16, color: detailLight.muted}}>{item.label}</span>
               <div
                 style={{
-                  height: 20,
-                  borderRadius: 999,
-                  background: 'rgba(255,255,255,0.045)',
-                  overflow: 'hidden',
+                  height: 28,
+                  position: 'relative',
                 }}
               >
                 <div
                   style={{
                     height: '100%',
-                    width: `${width}%`,
-                    borderRadius: 999,
-                    background: `linear-gradient(90deg, ${item.color}, ${colors.primaryMid})`,
-                    boxShadow: `0 0 22px ${item.color}44`,
+                    width: `${visualWidth}%`,
+                    borderRadius: 9,
+                    background: item.color,
+                    opacity: rowProgress,
                   }}
                 />
               </div>
-              <span style={{fontVariantNumeric: 'tabular-nums', fontSize: 14, fontWeight: 720}}>
+              <span
+                style={{
+                  fontVariantNumeric: 'tabular-nums',
+                  fontSize: 15,
+                  fontWeight: 560,
+                  color: detailLight.text,
+                }}
+              >
                 {Math.round(item.value * rowProgress)}
               </span>
             </div>
@@ -1267,47 +1775,46 @@ const ActivityBarChart = ({progress}: {progress: number}) => {
 };
 
 const CompletionDonut = ({progress, frame}: {progress: number; frame: number}) => {
-  const value = 71 * progress;
-  const radius = 66;
+  const value = 71.03 * progress;
+  const radius = 82;
   const circumference = Math.PI * 2 * radius;
   const offset = circumference * (1 - value / 100);
   return (
     <section
       style={{
-        border: `1px solid ${colors.border}`,
+        border: `1px solid ${detailLight.border}`,
         borderRadius: 22,
-        padding: '18px 24px',
-        height: 224,
-        background: 'rgba(8,7,13,0.58)',
-        display: 'grid',
-        placeItems: 'center',
+        padding: '28px 30px 30px',
+        height: 300,
+        background: detailLight.card,
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
-      <div style={{alignSelf: 'start', justifySelf: 'start'}}>
-        <h3 style={{margin: 0, fontSize: 16}}>Completion progress</h3>
+      <div>
+        <h3 style={{margin: 0, fontSize: 18, color: detailLight.text, fontWeight: 700}}>Completion progress</h3>
       </div>
-      <div style={{position: 'relative', width: 168, height: 168, marginTop: -22}}>
-        <svg width="168" height="168" viewBox="0 0 182 182">
+      <div style={{position: 'relative', width: 214, height: 214, margin: '22px auto 0'}}>
+        <svg width="214" height="214" viewBox="0 0 214 214" style={{display: 'block'}}>
           <circle
-            cx="91"
-            cy="91"
+            cx="107"
+            cy="107"
             r={radius}
             fill="none"
-            stroke="rgba(255,255,255,0.07)"
-            strokeWidth="22"
+            stroke="#f0eef4"
+            strokeWidth="30"
           />
           <circle
-            cx="91"
-            cy="91"
+            cx="107"
+            cy="107"
             r={radius}
             fill="none"
-            stroke={colors.primarySoft}
-            strokeWidth="22"
+            stroke={colors.primary}
+            strokeWidth="30"
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
-            transform="rotate(-90 91 91)"
-            style={{filter: 'drop-shadow(0 0 12px rgba(167,139,250,0.48))'}}
+            transform="rotate(-90 107 107)"
           />
         </svg>
         <div
@@ -1323,14 +1830,14 @@ const CompletionDonut = ({progress, frame}: {progress: number; frame: number}) =
           <span
             style={{
               fontSize: 34,
-              fontWeight: 780,
-              color: colors.text,
+              fontWeight: 650,
+              color: detailLight.text,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {percent(frame, 342, 430, 71).toFixed(0)}%
+            {value.toFixed(2)}%
           </span>
-          <span style={{fontSize: 12, color: 'rgba(237,237,237,0.45)', textTransform: 'uppercase'}}>
+          <span style={{fontSize: 13, color: detailLight.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginTop: 2}}>
             456 / 642 sent
           </span>
         </div>
@@ -1339,68 +1846,136 @@ const CompletionDonut = ({progress, frame}: {progress: number; frame: number}) =
   );
 };
 
-const SendingsTable = ({frame, fps}: {frame: number; fps: number}) => (
+const SendingsTable = ({frame, fps}: {frame: number; fps: number}) => {
+  const feedGlow = fade(frame, 500, 535);
+  const internalScroll = smoothStep(520, 562, frame);
+  const scrollDistance = 168 * internalScroll;
+  return (
   <section
     style={{
-      marginTop: 16,
-      border: `1px solid ${colors.border}`,
-      borderRadius: 20,
+      position: 'relative',
+      border: `1px solid ${detailLight.border}`,
+      borderRadius: 18,
       overflow: 'hidden',
-      background: 'rgba(8,7,13,0.58)',
+      background: detailLight.card,
+      boxShadow: `0 18px 60px rgba(15,23,42,${0.035 + feedGlow * 0.035})`,
+      height: 374,
     }}
   >
-    <TableHeader columns="1.45fr .58fr .58fr .58fr .58fr .7fr">
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '1.45fr .58fr .62fr .62fr .62fr .62fr',
+        padding: '15px 22px',
+        color: detailLight.muted,
+        fontSize: 14,
+        fontWeight: 650,
+        background: detailLight.surfaceSubtle,
+        position: 'relative',
+        zIndex: 2,
+      }}
+    >
       <span>Email</span>
-      <span>Group</span>
       <span>Status</span>
       <span>Sent</span>
       <span>Opened</span>
       <span>Clicked</span>
-    </TableHeader>
-    {sendingRows.map((row, index) => {
-      const appear = spring({
-        frame: frame - 356 - index * 16,
-        fps,
-        config: {damping: 18, stiffness: 105},
-      });
-      const risky = row[2] === 'Phished' || row[2] === 'Clicked';
-      const pulse = risky ? interpolate(Math.sin((frame - index * 5) / 8), [-1, 1], [0.2, 1]) : 0;
-      return (
-        <div
-          key={row[0]}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1.45fr .58fr .58fr .58fr .58fr .7fr',
-            alignItems: 'center',
-            minHeight: 42,
-            padding: '0 24px',
-            borderTop: '1px solid rgba(255,255,255,0.055)',
-            opacity: appear,
-            transform: `translateY(${(1 - appear) * 14}px)`,
-            background: risky
-              ? `linear-gradient(90deg, rgba(245,158,11,${0.03 + pulse * 0.08}), transparent 70%)`
-              : undefined,
-          }}
-        >
-          <span style={{fontSize: 14, color: risky ? colors.text : 'rgba(237,237,237,0.72)'}}>
-            {row[0]}
-          </span>
-          <span style={sendCellStyle}>{row[1]}</span>
-          <StatusChip status={row[2]} accent={statusColor(row[2])} />
-          <span style={sendCellStyle}>{row[3]}</span>
-          <span style={sendCellStyle}>{row[4]}</span>
-          <span style={{...sendCellStyle, color: risky ? colors.amber : 'rgba(237,237,237,0.54)'}}>
-            {row[5]}
-          </span>
-        </div>
-      );
-    })}
+      <span>Phished</span>
+    </div>
+    <div
+      style={{
+        position: 'relative',
+        height: 325,
+        overflow: 'hidden',
+        background: detailLight.card,
+      }}
+    >
+      <div
+        style={{
+          transform: `translateY(${-scrollDistance}px)`,
+        }}
+      >
+        {sendingRows.map((row, index) => {
+          const appearValue = spring({
+            frame: frame - 492 - index * 4,
+            fps,
+            config: {damping: 19, stiffness: 112},
+          });
+          const appear = clamp01(appearValue);
+          const risky = row[2] === 'Phished' || row[2] === 'Clicked';
+          const phishedAt = row[2] === 'Phished' ? '9:20 AM' : '-';
+          return (
+            <div
+              key={row[0]}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1.45fr .58fr .62fr .62fr .62fr .62fr',
+                alignItems: 'center',
+                minHeight: 48,
+                padding: '0 22px',
+                borderTop: `1px solid ${detailLight.border}`,
+                opacity: appear,
+                transform: `translateY(${(1 - appearValue) * 14}px)`,
+                background: risky ? `rgba(124,58,237,${0.045 * appear})` : undefined,
+              }}
+            >
+              <span style={{fontSize: 14, color: colors.primary, textDecoration: 'underline', fontWeight: 620}}>
+                {row[0]}
+              </span>
+              <span style={sendCellStyle}>{row[2]}</span>
+              <span style={sendCellStyle}>{row[3]}</span>
+              <span style={sendCellStyle}>{row[4]}</span>
+              <span style={sendCellStyle}>
+                {row[5]}
+              </span>
+              <span style={sendCellStyle}>{phishedAt}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+    <div
+      style={{
+        position: 'absolute',
+        top: 60,
+        right: 8,
+        width: 4,
+        height: 286,
+        borderRadius: 999,
+        background: 'rgba(226,232,240,0.85)',
+        opacity: 0.72,
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          height: 70,
+          borderRadius: 999,
+          background: colors.primary,
+          transform: `translateY(${internalScroll * 112}px)`,
+          opacity: 0.72,
+        }}
+      />
+    </div>
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 96,
+        pointerEvents: 'none',
+        background: 'linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,0.92))',
+        opacity: 0.86,
+      }}
+    />
   </section>
-);
+  );
+};
 
 const sendCellStyle: Style = {
-  fontSize: 13,
-  color: 'rgba(237,237,237,0.54)',
+  fontSize: 14,
+  color: detailLight.text,
   fontVariantNumeric: 'tabular-nums',
 };
 

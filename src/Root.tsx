@@ -6,7 +6,7 @@ export const Root = () => {
     <Composition
       id="F1CampaignCommandCenter"
       component={F1CampaignCommandCenter}
-      durationInFrames={450}
+      durationInFrames={585}
       fps={30}
       width={1600}
       height={1000}
