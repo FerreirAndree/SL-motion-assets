@@ -7,6 +7,7 @@
     "dev": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts F1CampaignCommandCenter out/f1-campaign-command-center.mp4",
     "render:f1": "remotion render src/index.ts F1CampaignCommandCenter out/f1-campaign-command-center.mp4",
+    "render:f2": "remotion render src/index.ts F2TrainingMomentum out/f2-training-momentum.mp4",
     "preview": "remotion preview src/index.ts",
     "check": "tsc --noEmit"
   },
