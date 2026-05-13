@@ -204,18 +204,20 @@ const F2_DASHBOARD_START = 140;
 const F2_DASHBOARD_DROP_START = 146;
 const F2_DASHBOARD_DROP_LAND = 198;
 const F2_DASHBOARD_GRAPH_FADE_END = 224;
-const F2_DASHBOARD_CAMERA_START = 264;
-const F2_DASHBOARD_CAMERA_END = 334;
-const F2_CARD_FOCUS_START = 336;
-const F2_CARD_FOCUS_END = 382;
-const F2_CURSOR_ENTER_START = 372;
+const F2_DASHBOARD_CAMERA_START = 236;
+const F2_DASHBOARD_CAMERA_END = 306;
+const F2_ISLAND_REVEAL_START = 176;
+const F2_ISLAND_REVEAL_GAP = 8;
+const F2_CARD_FOCUS_START = 308;
+const F2_CARD_FOCUS_END = 354;
+const F2_CURSOR_ENTER_START = 344;
 const F2_CURSOR_HOVER_FRAME = F2_CURSOR_ENTER_START + 34;
-const F2_CURSOR_CLICK_FRAME = 434;
-const F2_CARD_FOCUS_EXIT_START = 456;
-const F2_CARD_FOCUS_EXIT_END = 486;
-const F2_COURSE_OPEN_START = 444;
-const F2_COURSE_OPEN_END = 498;
-const F2_MODULE_WAVE_START = 548;
+const F2_CURSOR_CLICK_FRAME = 406;
+const F2_CARD_FOCUS_EXIT_START = 428;
+const F2_CARD_FOCUS_EXIT_END = 458;
+const F2_COURSE_OPEN_START = 416;
+const F2_COURSE_OPEN_END = 470;
+const F2_MODULE_WAVE_START = 520;
 const F2_MODULE_STAGGER = 28;
 const F2_MODULE_FILL_DURATION = 48;
 
@@ -1268,7 +1270,7 @@ const CertificateIsland = ({
   <DashboardIsland
     frame={frame}
     fps={fps}
-    start={178}
+    start={F2_ISLAND_REVEAL_START}
     style={{left: 48, top: 100, width: 690, height: 214}}
     {...getBackgroundIslandFocus(focusProgress)}
   >
@@ -1330,7 +1332,7 @@ const CampaignIsland = ({
     <DashboardIsland
       frame={frame}
       fps={fps}
-      start={180}
+      start={F2_ISLAND_REVEAL_START + F2_ISLAND_REVEAL_GAP}
       style={{left: 845, top: 84, width: 680, height: 284}}
       {...getBackgroundIslandFocus(focusProgress)}
     >
@@ -1355,7 +1357,7 @@ const CampaignIsland = ({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '0 18px',
-                opacity: fade(frame, 188 + index * 4, 202 + index * 4),
+                opacity: fade(frame, F2_ISLAND_REVEAL_START + F2_ISLAND_REVEAL_GAP + 8 + index * 4, F2_ISLAND_REVEAL_START + F2_ISLAND_REVEAL_GAP + 22 + index * 4),
                 boxShadow:
                   '0 1px 0 rgba(255,255,255,0.9) inset, 0 8px 20px rgba(15,23,42,0.036), 0 2px 6px rgba(15,23,42,0.03)',
               }}
@@ -1402,7 +1404,7 @@ const AssignedTrainingIsland = ({
     <DashboardIsland
       frame={frame}
       fps={fps}
-      start={188}
+      start={F2_ISLAND_REVEAL_START + F2_ISLAND_REVEAL_GAP * 2}
       focusLift={focusProgress * 0.46}
       focusScale={1 + focusProgress * 0.026}
       style={{
@@ -1580,7 +1582,7 @@ const WeekIsland = ({
   <DashboardIsland
     frame={frame}
     fps={fps}
-    start={192}
+    start={F2_ISLAND_REVEAL_START + F2_ISLAND_REVEAL_GAP * 3}
     style={{left: 1096, top: 690, width: 430, height: 206}}
     {...getBackgroundIslandFocus(focusProgress)}
   >
@@ -1830,7 +1832,7 @@ const CourseModuleWaveRow = ({
             {title}
           </div>
         </div>
-        <div style={{fontSize: 13, color: colors.lightMuted, fontWeight: 650, marginTop: 5}}>
+        <div style={{fontSize: 15, color: '#696272', fontWeight: 710, marginTop: 7}}>
           {detail}
         </div>
         <div
@@ -1985,8 +1987,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                 >
                   <div
                     style={{
-                      width: 38,
-                      height: 38,
+                      width: 48,
+                      height: 48,
                       background: colors.primary,
                       maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
                       WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
@@ -2003,8 +2005,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                   <div style={{fontSize: 43, lineHeight: 1.02, fontWeight: 860, color: colors.lightText}}>
                     Credential Theft Defense
                   </div>
-                  <div style={{fontSize: 15, color: colors.lightMuted, fontWeight: 700, marginTop: 9}}>
-                    4 short modules assigned from a login-risk signal.
+                  <div style={{fontSize: 17, color: colors.lightMuted, fontWeight: 700, marginTop: 10}}>
+                    Learn how to spot fake logins, verify MFA prompts, and report credential theft fast.
                   </div>
                 </div>
               </div>
@@ -2047,7 +2049,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                 }}
               >
                 <div>
-                  <div style={{fontSize: 13, fontWeight: 820, color: colors.lightMuted}}>Course progress</div>
+                  <div style={{fontSize: 15, fontWeight: 820, color: colors.lightMuted}}>Current progress</div>
                   <div
                     style={{
                       height: 8,
@@ -2147,15 +2149,20 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
               >
                 <div style={{fontSize: 13, color: colors.primary, fontWeight: 840}}>Quick check</div>
                 <div style={{fontSize: 22, fontWeight: 830, lineHeight: 1.14, marginTop: 10, color: colors.lightText}}>
-                  Unexpected approval prompt?
+                  Unexpected MFA request?
                 </div>
-                {['Verify first', 'Approve quickly', 'Forward it'].map((answer, answerIndex) => {
+                {[
+                  'Deny and reset password.',
+                  'Approve to stop alerts.',
+                  'Ignore it as a glitch.',
+                  'Approve to see source.',
+                ].map((answer, answerIndex) => {
                   const selected = answerIndex === 0 && quizIn > 0.42;
                   return (
                     <div
                       key={answer}
                       style={{
-                        height: 42,
+                        height: 44,
                         borderRadius: 14,
                         marginTop: answerIndex === 0 ? 18 : 8,
                         padding: '0 14px',
@@ -2164,9 +2171,9 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                         gap: 10,
                         background: selected ? 'rgba(124,58,237,0.09)' : 'rgba(248,247,253,0.74)',
                         border: `1px solid ${selected ? 'rgba(124,58,237,0.22)' : 'rgba(231,229,239,0.9)'}`,
-                        color: selected ? colors.primary : colors.lightMuted,
-                        fontSize: 13,
-                        fontWeight: 780,
+                        color: selected ? colors.primary : '#625b6f',
+                        fontSize: 15,
+                        fontWeight: selected ? 830 : 790,
                         transform: `translateX(${selected ? quizIn * 2 : 0}px)`,
                       }}
                     >
