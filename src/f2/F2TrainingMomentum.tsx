@@ -3,9 +3,11 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  CheckCircle2,
   ChevronRight,
   Clock,
   ExternalLink,
+  Play,
 } from 'lucide-react';
 import type {CSSProperties, ReactNode} from 'react';
 import {
@@ -199,17 +201,23 @@ const riskDotY: Record<string, number> = {
 };
 
 const F2_DASHBOARD_START = 140;
-const F2_DASHBOARD_DROP_START = 150;
-const F2_DASHBOARD_DROP_LAND = 210;
-const F2_DASHBOARD_GRAPH_FADE_END = 238;
+const F2_DASHBOARD_DROP_START = 146;
+const F2_DASHBOARD_DROP_LAND = 198;
+const F2_DASHBOARD_GRAPH_FADE_END = 224;
 const F2_DASHBOARD_CAMERA_START = 264;
 const F2_DASHBOARD_CAMERA_END = 334;
 const F2_CARD_FOCUS_START = 336;
 const F2_CARD_FOCUS_END = 382;
 const F2_CURSOR_ENTER_START = 372;
+const F2_CURSOR_HOVER_FRAME = F2_CURSOR_ENTER_START + 34;
 const F2_CURSOR_CLICK_FRAME = 434;
 const F2_CARD_FOCUS_EXIT_START = 456;
 const F2_CARD_FOCUS_EXIT_END = 486;
+const F2_COURSE_OPEN_START = 444;
+const F2_COURSE_OPEN_END = 498;
+const F2_MODULE_WAVE_START = 548;
+const F2_MODULE_STAGGER = 28;
+const F2_MODULE_FILL_DURATION = 48;
 
 const dashboardGraphRect = {
   left: 48,
@@ -332,7 +340,7 @@ const RiskGraphHero = ({
   const dropRaw = clamp01((frame - F2_DASHBOARD_DROP_START) / (F2_DASHBOARD_DROP_LAND - F2_DASHBOARD_DROP_START));
   const dropTravel = easeInOutCubic(dropRaw);
   const gravityDrop = Math.pow(dropRaw, 1.86);
-  const airLift = -72 * Math.sin(Math.PI * dropRaw);
+  const airLift = -52 * Math.sin(Math.PI * dropRaw);
   const impact = smoothBump(
     frame,
     F2_DASHBOARD_DROP_LAND - 3,
@@ -345,7 +353,7 @@ const RiskGraphHero = ({
     F2_DASHBOARD_DROP_LAND - 8,
     F2_DASHBOARD_DROP_LAND + 1,
     F2_DASHBOARD_DROP_LAND + 3,
-    F2_DASHBOARD_DROP_LAND + 16,
+    F2_DASHBOARD_DROP_LAND + 12,
   );
 
   const cardLeft = mix(160, dashboardGraphRect.left, dropTravel);
@@ -353,15 +361,15 @@ const RiskGraphHero = ({
     mix(140, dashboardGraphRect.top, gravityDrop) +
     airLift +
     graphY -
-    impact * 5 +
-    landingCushion * 9 * dropRaw;
+    impact * 3 +
+    landingCushion * 4 * dropRaw;
   const cardWidth = mix(1280, dashboardGraphRect.width, dropTravel);
   const cardHeight = mix(720, dashboardGraphRect.height, dropTravel);
-  const dropRotateX = mix(tiltX, 0, dropTravel) + impact * 2.2;
+  const dropRotateX = mix(tiltX, 0, dropTravel) + impact * 1.15;
   const dropRotateY = mix(tiltY, 0, dropTravel);
-  const dropRotateZ = -2.2 * Math.sin(Math.PI * dropRaw) + impact * 0.18;
-  const dropScale = graphScale * (1 - impact * 0.008);
-  const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 18, frame);
+  const dropRotateZ = -1.35 * Math.sin(Math.PI * dropRaw) + impact * 0.1;
+  const dropScale = graphScale * (1 - impact * 0.004);
+  const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 12, frame);
   const diagonalWipe = mix(-28, 220, lightModeReveal);
   const camera = getDashboardCamera(frame, fps);
   const graphDepthReveal = camera.progress;
@@ -845,7 +853,7 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
 
   /** Quick opacity ramp paired with bloom (not "fade-first" choreography). */
   const shellAppear = fade(frame, F2_NOTIFY_START - 4, F2_NOTIFY_START + 4);
-  const shellExit = 1 - fade(frame, 188, 218);
+  const shellExit = 1 - fade(frame, 176, 202);
 
   const dingT = frame - F2_NOTIFY_BELL_DING_START;
   /** Long enough for a natural tail; widen happens mid-choreography (not clipped at expand frame). */
@@ -1050,10 +1058,13 @@ const DashboardIsland = ({
   focusScale?: number;
   focusOpacity?: number;
 }) => {
-  const enter = smootherStep01((frame - start) / 18);
-  const appear = fade(frame, start - 8, start + 14);
-  const rotateX = mix(9, 0, enter);
-  const y = (1 - enter) * 34;
+  const enter = smootherStep01((frame - start) / 16);
+  const appear = smootherStep01((frame - start + 3) / 12);
+  const settle = smoothBump(frame, start + 9, start + 15, start + 19, start + 29);
+  const revealSheen = smoothBump(frame, start + 2, start + 11, start + 19, start + 32);
+  const rotateX = mix(5.2, 0, enter) + settle * 0.32;
+  const y = (1 - enter) * 22 + settle * 3;
+  const z = (1 - enter) * -54 + focusLift * 96;
   const depthReveal = smootherStep01(
     (frame - F2_DASHBOARD_CAMERA_START) /
       (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
@@ -1079,7 +1090,7 @@ const DashboardIsland = ({
         color: colors.lightText,
         overflow: 'visible',
         opacity: appear * focusOpacity,
-        transform: `perspective(1400px) translate3d(${-focusLift * 7}px, ${y - focusLift * 38}px, ${focusLift * 96}px) rotateX(${rotateX - focusLift * 1.8}deg) scale(${(0.98 + enter * 0.02) * focusScale})`,
+        transform: `perspective(1400px) translate3d(${-focusLift * 7}px, ${y - focusLift * 38}px, ${z}px) rotateX(${rotateX - focusLift * 1.8}deg) scale(${(0.985 + enter * 0.015 + settle * 0.002) * focusScale})`,
         transformOrigin: '50% 100%',
         transformStyle: 'preserve-3d',
         filter: baseFilter || focusFilter ? `${baseFilter}${focusFilter}` : undefined,
@@ -1176,6 +1187,29 @@ const DashboardIsland = ({
           }}
         />
         {children}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: 22,
+            overflow: 'hidden',
+            opacity: revealSheen * 0.48,
+            mixBlendMode: 'screen',
+            pointerEvents: 'none',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              top: '-18%',
+              bottom: '-18%',
+              width: '34%',
+              background:
+                'linear-gradient(110deg, transparent 12%, rgba(255,255,255,0.62) 42%, rgba(167,139,250,0.18) 54%, transparent 76%)',
+              transform: `translateX(${mix(-140, 420, smootherStep01((frame - (start + 2)) / 28))}%) rotate(8deg)`,
+            }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -1234,7 +1268,7 @@ const CertificateIsland = ({
   <DashboardIsland
     frame={frame}
     fps={fps}
-    start={166}
+    start={178}
     style={{left: 48, top: 100, width: 690, height: 214}}
     {...getBackgroundIslandFocus(focusProgress)}
   >
@@ -1296,7 +1330,7 @@ const CampaignIsland = ({
     <DashboardIsland
       frame={frame}
       fps={fps}
-      start={174}
+      start={180}
       style={{left: 845, top: 84, width: 680, height: 284}}
       {...getBackgroundIslandFocus(focusProgress)}
     >
@@ -1321,7 +1355,7 @@ const CampaignIsland = ({
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '0 18px',
-                opacity: fade(frame, 186 + index * 5, 204 + index * 5),
+                opacity: fade(frame, 188 + index * 4, 202 + index * 4),
                 boxShadow:
                   '0 1px 0 rgba(255,255,255,0.9) inset, 0 8px 20px rgba(15,23,42,0.036), 0 2px 6px rgba(15,23,42,0.03)',
               }}
@@ -1353,7 +1387,13 @@ const AssignedTrainingIsland = ({
   focusProgress?: number;
 }) => {
   const pulse = Math.max(
-    smoothBump(frame, 216, 225, 238, 260),
+    smoothBump(
+      frame,
+      F2_DASHBOARD_DROP_LAND - 2,
+      F2_DASHBOARD_DROP_LAND + 3,
+      F2_DASHBOARD_DROP_LAND + 7,
+      F2_DASHBOARD_DROP_LAND + 22,
+    ),
     focusProgress * (0.38 + 0.16 * Math.sin(frame * 0.12)),
   );
   const rimSweep = smoothBump(frame, F2_CARD_FOCUS_START + 20, F2_CARD_FOCUS_START + 48, F2_CARD_FOCUS_START + 76, F2_CARD_FOCUS_START + 104);
@@ -1362,12 +1402,12 @@ const AssignedTrainingIsland = ({
     <DashboardIsland
       frame={frame}
       fps={fps}
-      start={190}
+      start={188}
       focusLift={focusProgress * 0.46}
       focusScale={1 + focusProgress * 0.026}
       style={{
         left: 1096,
-        top: 420 - pulse * 8 - focusProgress * 4,
+        top: 420 - pulse * 5 - focusProgress * 4,
         width: 430,
         height: 204,
         overflow: 'visible',
@@ -1540,7 +1580,7 @@ const WeekIsland = ({
   <DashboardIsland
     frame={frame}
     fps={fps}
-    start={198}
+    start={192}
     style={{left: 1096, top: 690, width: 430, height: 206}}
     {...getBackgroundIslandFocus(focusProgress)}
   >
@@ -1581,7 +1621,7 @@ const WeekIsland = ({
 );
 
 const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
-  const sceneIn = fade(frame, F2_DASHBOARD_START, F2_DASHBOARD_START + 26);
+  const sceneIn = fade(frame, F2_DASHBOARD_START, F2_DASHBOARD_START + 18);
   const camera = getDashboardCamera(frame, fps);
   const focus = getCardFocusProgress(frame);
 
@@ -1632,7 +1672,9 @@ const CardFocusCursorLayer = ({frame}: {frame: number}) => {
   const cursorIn = fade(frame, F2_CURSOR_ENTER_START - 8, F2_CURSOR_ENTER_START + 8);
   const cursorOut = 1 - fade(frame, F2_CARD_FOCUS_EXIT_START + 8, F2_CARD_FOCUS_EXIT_END);
   const opacity = cursorIn * cursorOut * focus;
-  const pointerActive = frame >= F2_CURSOR_CLICK_FRAME - 17;
+  const pointerActive = frame >= F2_CURSOR_HOVER_FRAME;
+  const pointerScale = pointerActive ? 1 : 0.94;
+  const cursorScale = pointerActive ? 0.94 : 1;
   const clickPulse = smoothBump(frame, F2_CURSOR_CLICK_FRAME - 5, F2_CURSOR_CLICK_FRAME + 1, F2_CURSOR_CLICK_FRAME + 4, F2_CURSOR_CLICK_FRAME + 22);
   const cursorPress = smoothBump(frame, F2_CURSOR_CLICK_FRAME - 2, F2_CURSOR_CLICK_FRAME, F2_CURSOR_CLICK_FRAME + 1, F2_CURSOR_CLICK_FRAME + 8);
 
@@ -1659,7 +1701,7 @@ const CardFocusCursorLayer = ({frame}: {frame: number}) => {
           left: x,
           top: y,
           opacity: pointerActive ? 1 : 0,
-          transform: `translate(-30px, -4px) scale(${1.02 * (1 - cursorPress * 0.08)}) rotate(${cursorPress * -4}deg)`,
+          transform: `translate(-30px, -4px) scale(${1.02 * pointerScale * (1 - cursorPress * 0.08)}) rotate(${cursorPress * -4}deg)`,
           transformOrigin: '30px 4px',
           filter: 'drop-shadow(0 18px 24px rgba(27,23,43,0.34)) drop-shadow(0 0 16px rgba(124,58,237,0.24))',
         }}
@@ -1672,7 +1714,7 @@ const CardFocusCursorLayer = ({frame}: {frame: number}) => {
           left: x,
           top: y,
           opacity: pointerActive ? 0 : 1,
-          transform: `translate(-11px, -10px) scale(${2.55 * (1 - cursorPress * 0.06)}) rotate(${cursorPress * -2}deg)`,
+          transform: `translate(-11px, -10px) scale(${2.55 * cursorScale * (1 - cursorPress * 0.06)}) rotate(${cursorPress * -2}deg)`,
           transformOrigin: '11px 10px',
           filter: 'drop-shadow(0 12px 18px rgba(27,23,43,0.26))',
         }}
@@ -1692,6 +1734,477 @@ const CardFocusLayer = ({frame}: {frame: number}) => {
   return (
     <AbsoluteFill style={{zIndex: 46, pointerEvents: 'none'}}>
       <CardFocusCursorLayer frame={frame} />
+    </AbsoluteFill>
+  );
+};
+
+// Section 5: Course overview + module completion wave
+
+const courseModules = [
+  {title: 'Recognize credential traps', detail: 'Fake login cues'},
+  {title: 'Verify the login surface', detail: 'Domain and MFA signals'},
+  {title: 'Report the request', detail: 'Route to security'},
+  {title: 'Protect the account', detail: 'Reset and confirm'},
+];
+
+const getModuleProgress = (frame: number, index: number) => {
+  const start = F2_MODULE_WAVE_START + index * F2_MODULE_STAGGER;
+  const end = start + F2_MODULE_FILL_DURATION;
+  return smootherStep01((frame - start) / (end - start));
+};
+
+const CourseModuleWaveRow = ({
+  frame,
+  index,
+  title,
+  detail,
+}: {
+  frame: number;
+  index: number;
+  title: string;
+  detail: string;
+}) => {
+  const progress = getModuleProgress(frame, index);
+  const rowStart = F2_MODULE_WAVE_START + index * F2_MODULE_STAGGER;
+  const rowIn = smootherStep01((frame - (F2_COURSE_OPEN_START + 40 + index * 6)) / 18);
+  const checkIn = smootherStep01((progress - 0.82) / 0.18);
+  const isActive = index === 0;
+  const pulse = smoothBump(
+    frame,
+    rowStart + F2_MODULE_FILL_DURATION - 8,
+    rowStart + F2_MODULE_FILL_DURATION,
+    rowStart + F2_MODULE_FILL_DURATION + 10,
+    rowStart + F2_MODULE_FILL_DURATION + 30,
+  );
+
+  return (
+    <div
+      style={{
+        height: 126,
+        borderRadius: 24,
+        background:
+          isActive || progress > 0.02
+            ? 'linear-gradient(180deg, rgba(255,255,255,0.99), rgba(252,250,255,0.97)), radial-gradient(ellipse 85% 120% at 0% 50%, rgba(124,58,237,0.1), transparent 54%)'
+            : 'linear-gradient(180deg, rgba(255,255,255,0.94), rgba(250,249,253,0.9))',
+        border: `1px solid rgba(124,58,237,${0.1 + progress * 0.22})`,
+        boxShadow: [
+          '0 1px 0 rgba(255,255,255,0.95) inset',
+          `0 ${8 + progress * 12}px ${20 + progress * 26}px rgba(32,17,66,${0.035 + progress * 0.04})`,
+          `0 0 ${pulse * 36}px rgba(124,58,237,${pulse * 0.2})`,
+        ].join(', '),
+        padding: '22px 24px',
+        display: 'grid',
+        gridTemplateColumns: '54px 1fr',
+        gap: 18,
+        alignItems: 'center',
+        opacity: rowIn,
+        transform: `translateY(${(1 - rowIn) * 18 - pulse * 2}px) scale(${0.985 + rowIn * 0.015 + pulse * 0.006})`,
+      }}
+    >
+      <div
+        style={{
+          width: 54,
+          height: 54,
+          borderRadius: 18,
+          display: 'grid',
+          placeItems: 'center',
+          background:
+            progress > 0.94
+              ? 'linear-gradient(145deg, #7c3aed, #5b21b6)'
+              : 'linear-gradient(145deg, rgba(124,58,237,0.13), rgba(167,139,250,0.06))',
+          color: progress > 0.94 ? '#ffffff' : colors.primary,
+          border: `1px solid ${progress > 0.94 ? 'rgba(255,255,255,0.5)' : 'rgba(124,58,237,0.14)'}`,
+          boxShadow:
+            progress > 0.94
+              ? '0 14px 28px rgba(124,58,237,0.28), inset 0 1px 0 rgba(255,255,255,0.35)'
+              : 'inset 0 1px 0 rgba(255,255,255,0.7)',
+          transform: `scale(${1 + pulse * 0.08})`,
+        }}
+      >
+        <CheckCircle2 size={25} strokeWidth={2.7} opacity={0.28 + checkIn * 0.72} />
+      </div>
+
+      <div>
+        <div style={{display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 18}}>
+          <div style={{fontSize: 24, fontWeight: 820, color: colors.lightText, letterSpacing: 0}}>
+            {title}
+          </div>
+        </div>
+        <div style={{fontSize: 13, color: colors.lightMuted, fontWeight: 650, marginTop: 5}}>
+          {detail}
+        </div>
+        <div
+          style={{
+            marginTop: 18,
+            height: 8,
+            borderRadius: 999,
+            background: 'rgba(124,58,237,0.08)',
+            overflow: 'hidden',
+            border: '1px solid rgba(124,58,237,0.08)',
+          }}
+        >
+          <div
+            style={{
+              width: `${progress * 100}%`,
+              height: '100%',
+              borderRadius: 999,
+              background:
+                'linear-gradient(90deg, #6d28d9 0%, #7c3aed 54%, #a78bfa 100%)',
+              boxShadow: `0 0 ${8 + progress * 22}px rgba(124,58,237,${0.2 + progress * 0.16})`,
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
+  const openProgress = smootherStep01((frame - F2_COURSE_OPEN_START) / (F2_COURSE_OPEN_END - F2_COURSE_OPEN_START));
+  const shellSpring = spring({
+    frame: Math.max(0, frame - F2_COURSE_OPEN_START),
+    fps,
+    config: {damping: 21, stiffness: 132, mass: 0.92},
+  });
+  const appear = fade(frame, F2_COURSE_OPEN_START - 1, F2_COURSE_OPEN_START + 12);
+  const moduleProgresses = courseModules.map((_, index) => getModuleProgress(frame, index));
+  const overallProgress = moduleProgresses.reduce((sum, value) => sum + value, 0) / courseModules.length;
+  const completedCount = moduleProgresses.filter((value) => value > 0.96).length;
+  const lessonScrub = smootherStep01((frame - (F2_MODULE_WAVE_START - 16)) / 118);
+  const quizIn = smootherStep01((frame - (F2_MODULE_WAVE_START + 34)) / 36);
+  const finalModuleDone =
+    F2_MODULE_WAVE_START +
+    (courseModules.length - 1) * F2_MODULE_STAGGER +
+    F2_MODULE_FILL_DURATION;
+  const finalLift = smoothBump(frame, finalModuleDone + 8, finalModuleDone + 22, finalModuleDone + 44, finalModuleDone + 74);
+
+  if (appear <= 0) {
+    return null;
+  }
+
+  const origin = {left: 1086, top: 410, width: 444, height: 220};
+  const target = {left: 166, top: 72, width: 1268, height: 858};
+  const left = mix(origin.left, target.left, openProgress);
+  const top = mix(origin.top, target.top, openProgress) - finalLift * 6;
+  const width = mix(origin.width, target.width, openProgress);
+  const height = mix(origin.height, target.height, openProgress);
+  const radius = mix(24, 34, openProgress);
+  const contentIn = smootherStep01((openProgress - 0.24) / 0.76);
+
+  return (
+    <AbsoluteFill style={{zIndex: 44, pointerEvents: 'none', opacity: appear}}>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'linear-gradient(180deg, rgba(7,6,11,0.16), rgba(7,6,11,0.32)), radial-gradient(circle at 52% 52%, transparent 16%, rgba(7,6,11,0.26) 72%)',
+          opacity: openProgress,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'radial-gradient(circle at 72% 50%, rgba(124,58,237,0.22), transparent 28%), radial-gradient(circle at 47% 62%, rgba(167,139,250,0.12), transparent 26%)',
+          opacity: openProgress * 0.88,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: left - 46,
+          top: top + height - 30,
+          width: width + 92,
+          height: 76,
+          borderRadius: '50%',
+          background: 'rgba(0,0,0,0.48)',
+          filter: 'blur(32px)',
+          opacity: openProgress * 0.58,
+          transform: `scaleX(${0.82 + openProgress * 0.18})`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left,
+          top,
+          width,
+          height,
+          borderRadius: radius,
+          overflow: 'hidden',
+          transform: `perspective(1800px) rotateX(${mix(6.5, 0.8, openProgress)}deg) rotateY(${mix(9, -1.2, openProgress)}deg) scale(${0.985 + Math.min(shellSpring, 1.04) * 0.015})`,
+          transformOrigin: '72% 54%',
+          background:
+            'linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(252,251,255,0.98) 48%, rgba(243,240,250,0.98) 100%)',
+          border: '1px solid rgba(255,255,255,0.7)',
+          boxShadow: [
+            '0 54px 110px rgba(0,0,0,0.42)',
+            '0 22px 52px rgba(37,24,69,0.24)',
+            `0 0 ${42 + openProgress * 54}px rgba(124,58,237,${0.16 + openProgress * 0.14})`,
+            'inset 0 1px 0 rgba(255,255,255,1)',
+            'inset 0 -24px 48px rgba(124,58,237,0.035)',
+          ].join(', '),
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'radial-gradient(ellipse 55% 40% at 18% 0%, rgba(167,139,250,0.16), transparent 64%), radial-gradient(ellipse 42% 32% at 88% 8%, rgba(124,58,237,0.1), transparent 60%)',
+            opacity: 0.9,
+          }}
+        />
+
+        <div
+          style={{
+            position: 'relative',
+            height: '100%',
+            padding: '42px 52px 46px',
+            opacity: contentIn,
+            transform: `translateY(${(1 - contentIn) * 22}px)`,
+          }}
+        >
+          <div style={{display: 'grid', gridTemplateColumns: '1fr 452px', gap: 36, height: '100%'}}>
+            <div style={{minWidth: 0}}>
+              <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
+                <div
+                  style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 22,
+                    display: 'grid',
+                    placeItems: 'center',
+                    background: 'linear-gradient(135deg, rgba(124,58,237,0.14), rgba(167,139,250,0.09))',
+                    color: colors.primary,
+                    border: '1px solid rgba(124,58,237,0.13)',
+                    boxShadow: '0 18px 36px rgba(124,58,237,0.14), inset 0 1px 0 rgba(255,255,255,0.72)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 38,
+                      height: 38,
+                      background: colors.primary,
+                      maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+                      WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+                      maskRepeat: 'no-repeat',
+                      WebkitMaskRepeat: 'no-repeat',
+                      maskPosition: 'center',
+                      WebkitMaskPosition: 'center',
+                      maskSize: 'contain',
+                      WebkitMaskSize: 'contain',
+                    }}
+                  />
+                </div>
+                <div>
+                  <div style={{fontSize: 43, lineHeight: 1.02, fontWeight: 860, color: colors.lightText}}>
+                    Credential Theft Defense
+                  </div>
+                  <div style={{fontSize: 15, color: colors.lightMuted, fontWeight: 700, marginTop: 9}}>
+                    4 short modules assigned from a login-risk signal.
+                  </div>
+                </div>
+              </div>
+
+              <div style={{display: 'grid', gap: 18, marginTop: 42}}>
+                {courseModules.map((item, index) => (
+                  <CourseModuleWaveRow
+                    key={item.title}
+                    frame={frame}
+                    index={index}
+                    title={item.title}
+                    detail={item.detail}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div
+              style={{
+                borderRadius: 30,
+                padding: 28,
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,0.96), rgba(248,247,253,0.92)), radial-gradient(ellipse 90% 46% at 100% 0%, rgba(167,139,250,0.18), transparent 66%)',
+                color: colors.lightText,
+                border: '1px solid rgba(231,229,239,0.9)',
+                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.95), 0 24px 60px rgba(32,17,66,0.1)',
+                alignSelf: 'stretch',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 20,
+                justifyContent: 'space-between',
+              }}
+            >
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr auto',
+                  alignItems: 'center',
+                  gap: 16,
+                }}
+              >
+                <div>
+                  <div style={{fontSize: 13, fontWeight: 820, color: colors.lightMuted}}>Course progress</div>
+                  <div
+                    style={{
+                      height: 8,
+                      borderRadius: 999,
+                      background: 'rgba(124,58,237,0.1)',
+                      marginTop: 10,
+                      overflow: 'hidden',
+                      border: '1px solid rgba(124,58,237,0.08)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${overallProgress * 100}%`,
+                        height: '100%',
+                        borderRadius: 999,
+                        background: 'linear-gradient(90deg, #6d28d9, #8b5cf6, #a78bfa)',
+                        boxShadow: `0 0 ${12 + overallProgress * 22}px rgba(124,58,237,${0.18 + overallProgress * 0.18})`,
+                      }}
+                    />
+                  </div>
+                </div>
+                <div style={{fontSize: 15, fontWeight: 850, color: colors.primary}}>{completedCount}/4</div>
+              </div>
+
+              <div
+                style={{
+                  borderRadius: 26,
+                  padding: 12,
+                  background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,246,255,0.96))',
+                  border: '1px solid rgba(124,58,237,0.12)',
+                  boxShadow: '0 16px 42px rgba(32,17,66,0.08), inset 0 1px 0 rgba(255,255,255,0.9)',
+                }}
+              >
+                <div
+                  style={{
+                    height: 320,
+                    borderRadius: 20,
+                    position: 'relative',
+                    overflow: 'hidden',
+                    display: 'grid',
+                    placeItems: 'center',
+                    background:
+                      'radial-gradient(circle at 74% 18%, rgba(255,255,255,0.76), transparent 22%), linear-gradient(135deg, rgba(124,58,237,0.18), rgba(167,139,250,0.1) 44%, rgba(248,247,255,0.88))',
+                  }}
+                >
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 18,
+                      borderRadius: 18,
+                      border: '1px solid rgba(255,255,255,0.54)',
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.7)',
+                    }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 24,
+                      top: 22,
+                      fontSize: 12,
+                      fontWeight: 840,
+                      color: colors.primary,
+                      letterSpacing: 0,
+                    }}
+                  >
+                    Short lesson
+                  </div>
+                  <div
+                    style={{
+                      width: 72,
+                      height: 72,
+                      borderRadius: '50%',
+                      display: 'grid',
+                      placeItems: 'center',
+                      background: 'linear-gradient(145deg, #8b5cf6, #6d28d9)',
+                      color: '#ffffff',
+                      boxShadow: `0 18px 34px rgba(124,58,237,${0.24 + lessonScrub * 0.16})`,
+                      transform: `scale(${1 + smoothBump(frame, F2_MODULE_WAVE_START - 8, F2_MODULE_WAVE_START + 10, F2_MODULE_WAVE_START + 22, F2_MODULE_WAVE_START + 44) * 0.05})`,
+                    }}
+                  >
+                    <Play size={30} fill="#ffffff" strokeWidth={2.2} style={{marginLeft: 4}} />
+                  </div>
+                </div>
+
+              </div>
+
+              <div
+                style={{
+                  borderRadius: 26,
+                  background: 'rgba(255,255,255,0.76)',
+                  border: '1px solid rgba(231,229,239,0.95)',
+                  padding: '22px',
+                  boxShadow: '0 16px 36px rgba(32,17,66,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
+                  opacity: 0.72 + quizIn * 0.28,
+                  transform: `translateY(${(1 - quizIn) * 10}px)`,
+                }}
+              >
+                <div style={{fontSize: 13, color: colors.primary, fontWeight: 840}}>Quick check</div>
+                <div style={{fontSize: 22, fontWeight: 830, lineHeight: 1.14, marginTop: 10, color: colors.lightText}}>
+                  Unexpected approval prompt?
+                </div>
+                {['Verify first', 'Approve quickly', 'Forward it'].map((answer, answerIndex) => {
+                  const selected = answerIndex === 0 && quizIn > 0.42;
+                  return (
+                    <div
+                      key={answer}
+                      style={{
+                        height: 42,
+                        borderRadius: 14,
+                        marginTop: answerIndex === 0 ? 18 : 8,
+                        padding: '0 14px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        background: selected ? 'rgba(124,58,237,0.09)' : 'rgba(248,247,253,0.74)',
+                        border: `1px solid ${selected ? 'rgba(124,58,237,0.22)' : 'rgba(231,229,239,0.9)'}`,
+                        color: selected ? colors.primary : colors.lightMuted,
+                        fontSize: 13,
+                        fontWeight: 780,
+                        transform: `translateX(${selected ? quizIn * 2 : 0}px)`,
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 13,
+                          height: 13,
+                          borderRadius: '50%',
+                          border: `2px solid ${selected ? colors.primary : '#d9d4e7'}`,
+                          background: selected ? colors.primary : 'transparent',
+                          boxShadow: selected ? '0 0 14px rgba(124,58,237,0.26)' : 'none',
+                        }}
+                      />
+                      {answer}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            left: -160,
+            top: -120,
+            width: 280,
+            height: 1040,
+            opacity: smoothBump(frame, F2_COURSE_OPEN_START + 10, F2_COURSE_OPEN_START + 28, F2_COURSE_OPEN_START + 46, F2_COURSE_OPEN_START + 72),
+            background:
+              'linear-gradient(105deg, transparent, rgba(255,255,255,0.5) 48%, rgba(167,139,250,0.22) 55%, transparent)',
+            transform: `translateX(${mix(0, 1550, smootherStep01((frame - (F2_COURSE_OPEN_START + 10)) / 58))}px) rotate(12deg)`,
+            mixBlendMode: 'screen',
+            pointerEvents: 'none',
+          }}
+        />
+      </div>
     </AbsoluteFill>
   );
 };
@@ -1739,7 +2252,7 @@ export const F2TrainingMomentum = () => {
       <CardFocusLayer frame={frame} />
 
       {/* ── Section 5: Course Overview + Module Wave ── */}
-      {/* TODO */}
+      <CourseOverviewLayer frame={frame} fps={fps} />
 
       {/* ── Section 6: Certificate Stamp ── */}
       {/* TODO */}

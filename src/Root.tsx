@@ -16,7 +16,7 @@ export const Root = () => {
       <Composition
         id="F2TrainingMomentum"
         component={F2TrainingMomentum}
-        durationInFrames={540}
+        durationInFrames={720}
         fps={30}
         width={1600}
         height={1000}
