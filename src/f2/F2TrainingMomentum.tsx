@@ -200,25 +200,25 @@ const riskDotY: Record<string, number> = {
   MAY: 310, JUN: 246, JUL: 196, AUG: 140, SEP: 80,
 };
 
-const F2_DASHBOARD_START = 140;
-const F2_DASHBOARD_DROP_START = 146;
-const F2_DASHBOARD_DROP_LAND = 198;
-const F2_DASHBOARD_GRAPH_FADE_END = 224;
-const F2_DASHBOARD_CAMERA_START = 236;
-const F2_DASHBOARD_CAMERA_END = 306;
-const F2_ISLAND_REVEAL_START = 176;
+const F2_DASHBOARD_START = 132;
+const F2_DASHBOARD_DROP_START = 138;
+const F2_DASHBOARD_DROP_LAND = 190;
+const F2_DASHBOARD_GRAPH_FADE_END = 216;
+const F2_DASHBOARD_CAMERA_START = 228;
+const F2_DASHBOARD_CAMERA_END = 298;
+const F2_ISLAND_REVEAL_START = 168;
 const F2_ISLAND_REVEAL_GAP = 8;
-const F2_CARD_FOCUS_START = 308;
-const F2_CARD_FOCUS_END = 354;
-const F2_CURSOR_ENTER_START = 344;
+const F2_CARD_FOCUS_START = 300;
+const F2_CARD_FOCUS_END = 346;
+const F2_CURSOR_ENTER_START = 336;
 const F2_CURSOR_HOVER_FRAME = F2_CURSOR_ENTER_START + 34;
-const F2_CURSOR_CLICK_FRAME = 406;
-const F2_CARD_FOCUS_EXIT_START = 428;
-const F2_CARD_FOCUS_EXIT_END = 458;
-const F2_COURSE_OPEN_START = 416;
-const F2_COURSE_OPEN_END = 470;
-const F2_MODULE_WAVE_START = 520;
-const F2_MODULE_STAGGER = 28;
+const F2_CURSOR_CLICK_FRAME = 398;
+const F2_CARD_FOCUS_EXIT_START = 420;
+const F2_CARD_FOCUS_EXIT_END = 450;
+const F2_COURSE_OPEN_START = 408;
+const F2_COURSE_OPEN_END = 462;
+const F2_MODULE_WAVE_START = 512;
+const F2_MODULE_STAGGER = 24;
 const F2_MODULE_FILL_DURATION = 48;
 
 const dashboardGraphRect = {
@@ -814,7 +814,7 @@ const RiskGraphHero = ({
 // ─── Section timing: Notification (~2.9s → ~5s) ─────────────────────────────────
 
 /** Hero settled; capsule fades in icon-only first. */
-const F2_NOTIFY_START = 87;
+const F2_NOTIFY_START = 79;
 /** Bell “ding dong” tilt — overlaps pop-in slightly */
 const F2_NOTIFY_BELL_DING_START = F2_NOTIFY_START + 3;
 /**
@@ -855,7 +855,7 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
 
   /** Quick opacity ramp paired with bloom (not "fade-first" choreography). */
   const shellAppear = fade(frame, F2_NOTIFY_START - 4, F2_NOTIFY_START + 4);
-  const shellExit = 1 - fade(frame, 176, 202);
+  const shellExit = 1 - fade(frame, 168, 194);
 
   const dingT = frame - F2_NOTIFY_BELL_DING_START;
   /** Long enough for a natural tail; widen happens mid-choreography (not clipped at expand frame). */
@@ -1768,7 +1768,7 @@ const CourseModuleWaveRow = ({
 }) => {
   const progress = getModuleProgress(frame, index);
   const rowStart = F2_MODULE_WAVE_START + index * F2_MODULE_STAGGER;
-  const rowIn = smootherStep01((frame - (F2_COURSE_OPEN_START + 40 + index * 6)) / 18);
+  const rowIn = smootherStep01((frame - (F2_COURSE_OPEN_END + 10 + index * 7)) / 18);
   const checkIn = smootherStep01((progress - 0.82) / 0.18);
   const isActive = index === 0;
   const pulse = smoothBump(
@@ -1891,7 +1891,12 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
   const width = mix(origin.width, target.width, openProgress);
   const height = mix(origin.height, target.height, openProgress);
   const radius = mix(24, 34, openProgress);
-  const contentIn = smootherStep01((openProgress - 0.24) / 0.76);
+  const revealStart = F2_COURSE_OPEN_END - 1;
+  const headerIn = smootherStep01((frame - revealStart) / 14);
+  const sidePanelIn = smootherStep01((frame - (revealStart + 8)) / 18);
+  const progressIn = smootherStep01((frame - (revealStart + 15)) / 16);
+  const playerIn = smootherStep01((frame - (revealStart + 22)) / 18);
+  const quizCardIn = smootherStep01((frame - (revealStart + 34)) / 20);
 
   return (
     <AbsoluteFill style={{zIndex: 44, pointerEvents: 'none', opacity: appear}}>
@@ -1965,18 +1970,24 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             position: 'relative',
             height: '100%',
             padding: '42px 52px 46px',
-            opacity: contentIn,
-            transform: `translateY(${(1 - contentIn) * 22}px)`,
           }}
         >
           <div style={{display: 'grid', gridTemplateColumns: '1fr 452px', gap: 36, height: '100%'}}>
             <div style={{minWidth: 0}}>
-              <div style={{display: 'flex', alignItems: 'center', gap: 18}}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 20,
+                  opacity: headerIn,
+                  transform: `translateY(${(1 - headerIn) * 14}px)`,
+                }}
+              >
                 <div
                   style={{
-                    width: 68,
-                    height: 68,
-                    borderRadius: 22,
+                    width: 76,
+                    height: 76,
+                    borderRadius: 18,
                     display: 'grid',
                     placeItems: 'center',
                     background: 'linear-gradient(135deg, rgba(124,58,237,0.14), rgba(167,139,250,0.09))',
@@ -1987,8 +1998,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                 >
                   <div
                     style={{
-                      width: 48,
-                      height: 48,
+                      width: 56,
+                      height: 56,
                       background: colors.primary,
                       maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
                       WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
@@ -2038,6 +2049,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                 flexDirection: 'column',
                 gap: 20,
                 justifyContent: 'space-between',
+                opacity: sidePanelIn,
+                transform: `translateY(${(1 - sidePanelIn) * 18}px) scale(${0.99 + sidePanelIn * 0.01})`,
               }}
             >
               <div
@@ -2046,6 +2059,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                   gridTemplateColumns: '1fr auto',
                   alignItems: 'center',
                   gap: 16,
+                  opacity: progressIn,
+                  transform: `translateY(${(1 - progressIn) * 8}px)`,
                 }}
               >
                 <div>
@@ -2081,6 +2096,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                   background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,246,255,0.96))',
                   border: '1px solid rgba(124,58,237,0.12)',
                   boxShadow: '0 16px 42px rgba(32,17,66,0.08), inset 0 1px 0 rgba(255,255,255,0.9)',
+                  opacity: playerIn,
+                  transform: `translateY(${(1 - playerIn) * 12}px) scale(${0.99 + playerIn * 0.01})`,
                 }}
               >
                 <div
@@ -2143,8 +2160,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
                   border: '1px solid rgba(231,229,239,0.95)',
                   padding: '22px',
                   boxShadow: '0 16px 36px rgba(32,17,66,0.06), inset 0 1px 0 rgba(255,255,255,0.9)',
-                  opacity: 0.72 + quizIn * 0.28,
-                  transform: `translateY(${(1 - quizIn) * 10}px)`,
+                  opacity: quizCardIn * (0.72 + quizIn * 0.28),
+                  transform: `translateY(${(1 - quizCardIn) * 14 + (1 - quizIn) * 10}px)`,
                 }}
               >
                 <div style={{fontSize: 13, color: colors.primary, fontWeight: 840}}>Quick check</div>
