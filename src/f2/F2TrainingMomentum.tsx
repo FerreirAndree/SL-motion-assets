@@ -111,6 +111,12 @@ const easeInOutCubic = (value: number) => {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 };
 
+/** Fifth-order smoothstep for camera moves; avoids a visible midpoint gear-change. */
+const smootherStep01 = (value: number) => {
+  const x = clamp01(value);
+  return x * x * x * (x * (x * 6 - 15) + 10);
+};
+
 /** Hermite smoothstep between two frame/value edges. */
 const smoothStep = (edge0: number, edge1: number, value: number) => {
   const x = clamp01((value - edge0) / (edge1 - edge0));
@@ -206,28 +212,21 @@ const dashboardGraphRect = {
   height: 562,
 };
 
-const getDashboardCamera = (frame: number, fps: number) => {
+const getDashboardCamera = (frame: number, _fps: number) => {
   const cameraRaw = clamp01(
     (frame - F2_DASHBOARD_CAMERA_START) /
       (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
   );
-  const cameraTravel = easeInOutCubic(cameraRaw);
-  const cameraSettle = spring({
-    frame: Math.max(0, frame - F2_DASHBOARD_CAMERA_END),
-    fps,
-    config: {damping: 18, stiffness: 82, mass: 1.08},
-  });
-  const postSettle = cameraRaw >= 1 ? cameraSettle : 0;
-  const settleLift = (1 - postSettle) * 0.018;
+  const cameraTravel = smootherStep01(cameraRaw);
 
   return {
     progress: cameraTravel,
     transform: [
       `translate3d(${mix(0, 34, cameraTravel)}px, ${mix(0, 20, cameraTravel)}px, 0)`,
-      `rotateX(${mix(0, 10.4, cameraTravel) - settleLift * 58}deg)`,
-      `rotateY(${mix(0, 8.4, cameraTravel)}deg)`,
-      `rotateZ(${mix(0, -1.25, cameraTravel)}deg)`,
-      `scale(${mix(1, 0.955, cameraTravel) + settleLift * 0.7})`,
+      `rotateX(${mix(0, 11.6, cameraTravel)}deg)`,
+      `rotateY(${mix(0, 9.4, cameraTravel)}deg)`,
+      `rotateZ(${mix(0, -1.45, cameraTravel)}deg)`,
+      `scale(${mix(1, 0.948, cameraTravel)})`,
     ].join(' '),
   };
 };
@@ -319,27 +318,29 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
     F2_DASHBOARD_DROP_LAND - 3,
     F2_DASHBOARD_DROP_LAND + 2,
     F2_DASHBOARD_DROP_LAND + 4,
-    F2_DASHBOARD_DROP_LAND + 18,
+    F2_DASHBOARD_DROP_LAND + 11,
   );
-  const settle = spring({
-    frame: Math.max(0, frame - F2_DASHBOARD_DROP_LAND),
-    fps,
-    config: {damping: 12, stiffness: 150, mass: 0.78},
-  });
+  const landingCushion = smoothBump(
+    frame,
+    F2_DASHBOARD_DROP_LAND - 8,
+    F2_DASHBOARD_DROP_LAND + 1,
+    F2_DASHBOARD_DROP_LAND + 3,
+    F2_DASHBOARD_DROP_LAND + 16,
+  );
 
   const cardLeft = mix(160, dashboardGraphRect.left, dropTravel);
   const cardTop =
     mix(140, dashboardGraphRect.top, gravityDrop) +
     airLift +
     graphY -
-    impact * 7 +
-    (1 - settle) * 18 * dropRaw;
+    impact * 5 +
+    landingCushion * 9 * dropRaw;
   const cardWidth = mix(1280, dashboardGraphRect.width, dropTravel);
   const cardHeight = mix(720, dashboardGraphRect.height, dropTravel);
-  const dropRotateX = mix(tiltX, 0, dropTravel) + impact * 3.8;
+  const dropRotateX = mix(tiltX, 0, dropTravel) + impact * 2.2;
   const dropRotateY = mix(tiltY, 0, dropTravel);
-  const dropRotateZ = -2.2 * Math.sin(Math.PI * dropRaw) + impact * 0.42;
-  const dropScale = graphScale * (1 - impact * 0.018);
+  const dropRotateZ = -2.2 * Math.sin(Math.PI * dropRaw) + impact * 0.18;
+  const dropScale = graphScale * (1 - impact * 0.008);
   const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 18, frame);
   const diagonalWipe = mix(-28, 220, lightModeReveal);
   const camera = getDashboardCamera(frame, fps);
@@ -959,10 +960,11 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
 
 const cardShadow =
   '0 34px 70px -38px rgba(0,0,0,0.72), 0 16px 34px -24px rgba(124,58,237,0.38), inset 0 1px 0 rgba(255,255,255,0.92)';
+const cardDepth = 10;
 
 const DashboardIsland = ({
   frame,
-  fps,
+  fps: _fps,
   start,
   style,
   children,
@@ -975,34 +977,74 @@ const DashboardIsland = ({
   children: ReactNode;
   accent?: string;
 }) => {
-  const enter = spring({
-    frame: Math.max(0, frame - start),
-    fps,
-    config: {damping: 16, stiffness: 112, mass: 0.82},
-  });
+  const enter = smootherStep01((frame - start) / 18);
   const appear = fade(frame, start - 8, start + 14);
-  const impact = smoothBump(frame, start + 10, start + 15, start + 18, start + 32);
-  const rotateX = mix(11, 0, clamp01(enter)) - impact * 1.4;
-  const y = (1 - clamp01(enter)) * 34 + impact * 4;
+  const rotateX = mix(9, 0, enter);
+  const y = (1 - enter) * 34;
+  const depthReveal = smootherStep01(
+    (frame - F2_DASHBOARD_CAMERA_START) /
+      (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
+  );
+  const visibleDepth = cardDepth * depthReveal;
+  const faceLift = cardDepth * 0.48 * depthReveal;
 
   return (
     <div
       style={{
         position: 'absolute',
         borderRadius: 22,
-        border: `1px solid ${colors.lightBorder}`,
-        borderTop: `3px solid ${accent}`,
-        background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,253,0.96))',
-        boxShadow: cardShadow,
         color: colors.lightText,
-        overflow: 'hidden',
+        overflow: 'visible',
         opacity: appear,
-        transform: `perspective(1400px) translateY(${y}px) rotateX(${rotateX}deg) scale(${0.976 + clamp01(enter) * 0.024})`,
+        transform: `perspective(1400px) translateY(${y}px) rotateX(${rotateX}deg) scale(${0.98 + enter * 0.02})`,
         transformOrigin: '50% 100%',
+        transformStyle: 'preserve-3d',
         ...style,
       }}
     >
-      {children}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: 22,
+          background: 'rgba(38,29,58,0.52)',
+          filter: `blur(${mix(10, 22, depthReveal)}px)`,
+          opacity: depthReveal * 0.18,
+          transform: `translate3d(${-visibleDepth * 0.48}px, ${visibleDepth * 1.1}px, -${cardDepth * 1.65}px)`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: -visibleDepth,
+          top: 0,
+          right: 0,
+          bottom: -visibleDepth,
+          borderRadius: 23,
+          opacity: depthReveal,
+          background:
+            'radial-gradient(circle at 2% 12%, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0) 30%), linear-gradient(112deg, #c0b3e8 0%, #ebe6fb 13%, #ffffff 46%, #f7f5ff 70%, #d3c7e7 100%)',
+          border: '1px solid rgba(255,255,255,0.72)',
+          boxShadow:
+            'inset 10px 0 16px rgba(255,255,255,0.72), inset -10px -10px 18px rgba(91,74,135,0.1), -3px 10px 15px rgba(0,0,0,0.07)',
+          transform: `translateZ(${-cardDepth * 0.42 * depthReveal}px)`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: 22,
+          border: `1px solid ${colors.lightBorder}`,
+          borderTop: `3px solid ${accent}`,
+          background: 'linear-gradient(180deg, rgba(255,255,255,0.985), rgba(250,250,253,0.965))',
+          boxShadow: cardShadow,
+          overflow: 'visible',
+          transform: `translateZ(${faceLift}px)`,
+        }}
+      >
+        {children}
+      </div>
     </div>
   );
 };
@@ -1258,7 +1300,6 @@ const WeekIsland = ({frame, fps}: {frame: number; fps: number}) => (
 const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
   const sceneIn = fade(frame, F2_DASHBOARD_START, F2_DASHBOARD_START + 26);
   const camera = getDashboardCamera(frame, fps);
-  const cameraShadow = smoothStep(F2_DASHBOARD_CAMERA_START + 4, F2_DASHBOARD_CAMERA_END, frame);
 
   return (
     <AbsoluteFill style={{zIndex: 7, opacity: sceneIn, pointerEvents: 'none'}}>
@@ -1277,7 +1318,6 @@ const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
           transform: `perspective(1900px) ${camera.transform}`,
           transformOrigin: '42% 58%',
           transformStyle: 'preserve-3d',
-          filter: `drop-shadow(${mix(0, -18, cameraShadow)}px ${mix(0, 48, cameraShadow)}px ${mix(0, 42, cameraShadow)}px rgba(0,0,0,${0.24 * cameraShadow}))`,
         }}
       >
         <CertificateIsland frame={frame} fps={fps} />
