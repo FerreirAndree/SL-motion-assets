@@ -196,12 +196,40 @@ const F2_DASHBOARD_START = 140;
 const F2_DASHBOARD_DROP_START = 150;
 const F2_DASHBOARD_DROP_LAND = 210;
 const F2_DASHBOARD_GRAPH_FADE_END = 238;
+const F2_DASHBOARD_CAMERA_START = 264;
+const F2_DASHBOARD_CAMERA_END = 334;
 
 const dashboardGraphRect = {
   left: 48,
   top: 398,
   width: 1020,
   height: 562,
+};
+
+const getDashboardCamera = (frame: number, fps: number) => {
+  const cameraRaw = clamp01(
+    (frame - F2_DASHBOARD_CAMERA_START) /
+      (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
+  );
+  const cameraTravel = easeInOutCubic(cameraRaw);
+  const cameraSettle = spring({
+    frame: Math.max(0, frame - F2_DASHBOARD_CAMERA_END),
+    fps,
+    config: {damping: 18, stiffness: 82, mass: 1.08},
+  });
+  const postSettle = cameraRaw >= 1 ? cameraSettle : 0;
+  const settleLift = (1 - postSettle) * 0.018;
+
+  return {
+    progress: cameraTravel,
+    transform: [
+      `translate3d(${mix(0, 34, cameraTravel)}px, ${mix(0, 20, cameraTravel)}px, 0)`,
+      `rotateX(${mix(0, 10.4, cameraTravel) - settleLift * 58}deg)`,
+      `rotateY(${mix(0, 8.4, cameraTravel)}deg)`,
+      `rotateZ(${mix(0, -1.25, cameraTravel)}deg)`,
+      `scale(${mix(1, 0.955, cameraTravel) + settleLift * 0.7})`,
+    ].join(' '),
+  };
 };
 
 // ─── Cursor Components (shared with F1) ───────────────────────────────────────
@@ -314,6 +342,7 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
   const dropScale = graphScale * (1 - impact * 0.018);
   const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 18, frame);
   const diagonalWipe = mix(-28, 220, lightModeReveal);
+  const camera = getDashboardCamera(frame, fps);
 
   const revealX = 70 + lineProgress * 1140;
 
@@ -324,6 +353,9 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
         inset: 0,
         zIndex: 14,
         pointerEvents: 'none',
+        transform: `perspective(1900px) ${camera.transform}`,
+        transformOrigin: '42% 58%',
+        transformStyle: 'preserve-3d',
       }}
     >
       <div
@@ -1225,6 +1257,8 @@ const WeekIsland = ({frame, fps}: {frame: number; fps: number}) => (
 
 const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
   const sceneIn = fade(frame, F2_DASHBOARD_START, F2_DASHBOARD_START + 26);
+  const camera = getDashboardCamera(frame, fps);
+  const cameraShadow = smoothStep(F2_DASHBOARD_CAMERA_START + 4, F2_DASHBOARD_CAMERA_END, frame);
 
   return (
     <AbsoluteFill style={{zIndex: 7, opacity: sceneIn, pointerEvents: 'none'}}>
@@ -1236,10 +1270,21 @@ const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
             'radial-gradient(circle at 48% 64%, rgba(167,139,250,0.16), transparent 34%), radial-gradient(circle at 88% 25%, rgba(124,58,237,0.14), transparent 28%)',
         }}
       />
-      <CertificateIsland frame={frame} fps={fps} />
-      <CampaignIsland frame={frame} fps={fps} />
-      <AssignedTrainingIsland frame={frame} fps={fps} />
-      <WeekIsland frame={frame} fps={fps} />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          transform: `perspective(1900px) ${camera.transform}`,
+          transformOrigin: '42% 58%',
+          transformStyle: 'preserve-3d',
+          filter: `drop-shadow(${mix(0, -18, cameraShadow)}px ${mix(0, 48, cameraShadow)}px ${mix(0, 42, cameraShadow)}px rgba(0,0,0,${0.24 * cameraShadow}))`,
+        }}
+      >
+        <CertificateIsland frame={frame} fps={fps} />
+        <CampaignIsland frame={frame} fps={fps} />
+        <AssignedTrainingIsland frame={frame} fps={fps} />
+        <WeekIsland frame={frame} fps={fps} />
+      </div>
     </AbsoluteFill>
   );
 };
