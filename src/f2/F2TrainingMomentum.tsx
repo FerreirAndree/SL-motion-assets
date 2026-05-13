@@ -344,6 +344,9 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
   const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 18, frame);
   const diagonalWipe = mix(-28, 220, lightModeReveal);
   const camera = getDashboardCamera(frame, fps);
+  const graphDepthReveal = camera.progress;
+  const graphVisibleDepth = cardDepth * graphDepthReveal;
+  const graphShellRadius = mix(28, 24, dropTravel);
 
   const revealX = 70 + lineProgress * 1140;
 
@@ -381,6 +384,29 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
           transformOrigin: '50% 50%',
         }}
       />
+      <div
+        style={{
+          position: 'absolute',
+          left: cardLeft - graphVisibleDepth,
+          top: cardTop,
+          width: cardWidth + graphVisibleDepth,
+          height: cardHeight + graphVisibleDepth,
+          borderRadius: graphShellRadius,
+          opacity: cardIn * graphDepthReveal,
+          clipPath: `polygon(${graphVisibleDepth * 1.75}px 4px, 100% 4px, 100% calc(100% - ${graphVisibleDepth}px), calc(100% - ${graphVisibleDepth * 0.12}px) calc(100% - ${graphVisibleDepth * 0.12}px), calc(100% - ${graphVisibleDepth}px) 100%, 0 100%, 0 ${graphVisibleDepth * 2.62}px, ${graphVisibleDepth * 0.1}px ${graphVisibleDepth * 2.36}px, ${graphVisibleDepth * 0.34}px ${graphVisibleDepth * 2.08}px, ${graphVisibleDepth * 0.78}px ${graphVisibleDepth * 1.55}px, ${graphVisibleDepth * 1.22}px ${graphVisibleDepth * 0.9}px)`,
+          background: [
+            'linear-gradient(132deg, rgba(255,255,255,0.72) 0%, rgba(235,228,250,0.86) 18%, rgba(184,169,218,0.9) 49%, rgba(91,74,136,0.96) 100%)',
+            'radial-gradient(ellipse 90% 64% at 20% 12%, rgba(255,255,255,0.48), rgba(255,255,255,0) 56%)',
+            'linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 32%, rgba(35,26,66,0.2) 100%)',
+          ].join(', '),
+          boxShadow:
+            'inset 12px 10px 18px rgba(255,255,255,0.3), inset -8px -10px 18px rgba(35,27,67,0.28), 0 10px 22px rgba(0,0,0,0.1)',
+          transform: `perspective(1800px) rotateX(${dropRotateX}deg) rotateY(${dropRotateY}deg) rotateZ(${dropRotateZ}deg) scale(${dropScale})`,
+          transformOrigin: '50% 50%',
+          pointerEvents: 'none',
+          zIndex: 1,
+        }}
+      />
       {/* Card */}
       <div
         style={{
@@ -391,10 +417,11 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
           height: cardHeight,
           borderRadius: mix(28, 24, dropTravel),
           background: 'linear-gradient(180deg, #16131f 0%, #0f0c18 100%)',
-          border: '1px solid rgba(167,139,250,0.1)',
+          border: 'none',
+          borderTop: lightModeReveal > 0.98 ? `4px solid ${colors.primary}` : '1px solid rgba(167,139,250,0.1)',
           boxShadow:
             dropRaw > 0
-              ? `0 ${60 - impact * 14}px ${130 - impact * 28}px -34px rgba(0,0,0,${0.74 + impact * 0.1}), 0 ${26 + impact * 8}px ${54 + impact * 16}px -22px rgba(0,0,0,0.58), 0 0 0 1px rgba(255,255,255,0.045), inset 0 1px 0 rgba(255,255,255,0.06)`
+              ? `0 ${60 - impact * 14}px ${130 - impact * 28}px -34px rgba(0,0,0,${0.74 + impact * 0.1}), 0 ${26 + impact * 8}px ${54 + impact * 16}px -22px rgba(0,0,0,0.58), 0 0 0 1px rgba(255,255,255,0.045), inset 0 0 0 1px rgba(231,228,239,${0.95 * lightModeReveal}), inset 0 1px 0 rgba(255,255,255,0.06)`
               : '0 60px 120px -30px rgba(0,0,0,0.7), 0 30px 60px -20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04), inset 0 1px 0 rgba(255,255,255,0.06)',
           overflow: 'hidden',
           transform: `perspective(1800px) rotateX(${dropRotateX}deg) rotateY(${dropRotateY}deg) rotateZ(${dropRotateZ}deg) scale(${dropScale})`,
@@ -402,6 +429,7 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
           display: 'flex',
           flexDirection: 'column' as const,
           opacity: cardIn,
+          zIndex: 2,
         }}
       >
         {/* ── Header ── */}
@@ -1064,8 +1092,8 @@ const DashboardIsland = ({
           borderRadius: 24,
           opacity: wallOpacity,
           // One clipped shell instead of separate side/bottom/corner panels.
-          // The top-left polygon edge is the perspective "cut" behind the face.
-          clipPath: `polygon(${visibleDepth * 1.75}px 4px, 100% 4px, 100% calc(100% - ${visibleDepth}px), calc(100% - ${visibleDepth * 0.12}px) calc(100% - ${visibleDepth * 0.12}px), calc(100% - ${visibleDepth}px) 100%, 0 100%, 0 ${visibleDepth * 2.25}px)`,
+          // Extra points approximate a rounded top-left perspective cut.
+          clipPath: `polygon(${visibleDepth * 1.75}px 4px, 100% 4px, 100% calc(100% - ${visibleDepth}px), calc(100% - ${visibleDepth * 0.12}px) calc(100% - ${visibleDepth * 0.12}px), calc(100% - ${visibleDepth}px) 100%, 0 100%, 0 ${visibleDepth * 2.62}px, ${visibleDepth * 0.1}px ${visibleDepth * 2.36}px, ${visibleDepth * 0.34}px ${visibleDepth * 2.08}px, ${visibleDepth * 0.78}px ${visibleDepth * 1.55}px, ${visibleDepth * 1.22}px ${visibleDepth * 0.9}px)`,
           background: [
             'linear-gradient(132deg, rgba(255,255,255,0.72) 0%, rgba(235,228,250,0.86) 18%, rgba(184,169,218,0.9) 49%, rgba(91,74,136,0.96) 100%)',
             'radial-gradient(ellipse 90% 64% at 20% 12%, rgba(255,255,255,0.48), rgba(255,255,255,0) 56%)',
@@ -1205,7 +1233,7 @@ const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
 
   return (
     <DashboardIsland frame={frame} fps={fps} start={174} style={{left: 845, top: 84, width: 680, height: 284}}>
-      <div style={{padding: '30px 30px 24px'}}>
+      <div style={{padding: '27px 30px 20px'}}>
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
           <IslandHeader icon={<BarChart3 size={24} strokeWidth={2.4} />} title="Recent Campaigns" subtitle="3 phishing simulations" />
           <div style={{display: 'flex', gap: 10}}>
@@ -1213,12 +1241,12 @@ const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
             <span style={{fontSize: 12, fontWeight: 730, color: colors.primary, padding: '7px 12px', borderRadius: 999, background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.18)'}}>1 reported</span>
           </div>
         </div>
-        <div style={{display: 'grid', gap: 11, marginTop: 20}}>
+        <div style={{display: 'grid', gap: 9, marginTop: 17}}>
           {rows.map((row, index) => (
             <div
               key={row.name}
               style={{
-                height: 54,
+                height: 50,
                 borderRadius: 15,
                 border: '1px solid rgba(231,229,239,0.95)',
                 background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
