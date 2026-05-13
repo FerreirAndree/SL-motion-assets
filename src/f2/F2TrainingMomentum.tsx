@@ -958,9 +958,26 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
 
 // Section 3: Dashboard islands + graph landing
 
-const cardShadow =
-  '0 34px 70px -38px rgba(0,0,0,0.72), 0 16px 34px -24px rgba(124,58,237,0.38), inset 0 1px 0 rgba(255,255,255,0.92)';
-const cardDepth = 10;
+/** Stacked outer shadows + inset lighting/bevel on the top face (key light ≈ top-left). */
+const cardFaceOuterShadow = [
+  '0 40px 72px -38px rgba(0,0,0,0.5)',
+  '0 28px 54px -32px rgba(12,8,28,0.38)',
+  '0 14px 32px -18px rgba(124,58,237,0.16)',
+  '0 4px 12px -4px rgba(0,0,0,0.12)',
+].join(', ');
+
+const cardFaceInsetMaterial = [
+  'inset 0 1px 0 rgba(255,255,255,1)',
+  'inset 1px 0 0 rgba(255,255,255,0.58)',
+  'inset 2px 2px 3px rgba(255,255,255,0.35)',
+  'inset 0 -1px 0 rgba(99,79,140,0.06)',
+  'inset -1px 0 0 rgba(15,23,42,0.045)',
+  'inset 0 -18px 34px rgba(76,58,118,0.045)',
+  'inset 0 12px 26px rgba(255,255,255,0.65)',
+].join(', ');
+
+const cardShadow = `${cardFaceOuterShadow}, ${cardFaceInsetMaterial}`;
+const cardDepth = 11;
 
 const DashboardIsland = ({
   frame,
@@ -986,7 +1003,9 @@ const DashboardIsland = ({
       (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
   );
   const visibleDepth = cardDepth * depthReveal;
-  const faceLift = cardDepth * 0.48 * depthReveal;
+  const wallOpacity = depthReveal;
+  const groundShadowA = mix(0.26, 0.42, depthReveal);
+  const groundShadowB = mix(0.08, 0.16, depthReveal);
 
   return (
     <div
@@ -999,6 +1018,10 @@ const DashboardIsland = ({
         transform: `perspective(1400px) translateY(${y}px) rotateX(${rotateX}deg) scale(${0.98 + enter * 0.02})`,
         transformOrigin: '50% 100%',
         transformStyle: 'preserve-3d',
+        filter:
+          depthReveal > 0.04
+            ? `drop-shadow(${mix(-6, -12, depthReveal)}px ${mix(22, 46, depthReveal)}px ${mix(28, 58, depthReveal)}px rgba(0,0,0,${groundShadowA})) drop-shadow(${mix(-3, -6, depthReveal)}px ${mix(10, 20, depthReveal)}px ${mix(16, 34, depthReveal)}px rgba(65,48,110,${groundShadowB}))`
+            : undefined,
         ...style,
       }}
     >
@@ -1007,10 +1030,28 @@ const DashboardIsland = ({
           position: 'absolute',
           inset: 0,
           borderRadius: 22,
-          background: 'rgba(38,29,58,0.52)',
-          filter: `blur(${mix(10, 22, depthReveal)}px)`,
-          opacity: depthReveal * 0.18,
-          transform: `translate3d(${-visibleDepth * 0.48}px, ${visibleDepth * 1.1}px, -${cardDepth * 1.65}px)`,
+          background:
+            'radial-gradient(ellipse at 40% 58%, rgba(124,58,237,0.22), rgba(54,35,98,0.11) 48%, rgba(0,0,0,0) 72%)',
+          filter: `blur(${mix(10, 26, depthReveal)}px)`,
+          opacity: depthReveal * 0.22,
+          transform: `translate3d(${-visibleDepth * 0.42}px, ${visibleDepth * 1.18}px, 0) scale(1.01)`,
+        }}
+      />
+      {/* Contact blob: reads as AO + soft ground under the slab */}
+      <div
+        style={{
+          position: 'absolute',
+          left: '-6%',
+          right: '-18%',
+          top: '72%',
+          height: '42%',
+          borderRadius: '50%',
+          background:
+            'radial-gradient(ellipse 48% 42% at 50% 42%, rgba(0,0,0,0.5), rgba(0,0,0,0.22) 52%, transparent 72%)',
+          filter: 'blur(34px)',
+          opacity: depthReveal * 0.55,
+          transform: `translate3d(${visibleDepth * 0.12}px, ${visibleDepth * 0.85}px, 0) scaleX(1.05)`,
+          pointerEvents: 'none',
         }}
       />
       <div
@@ -1018,16 +1059,21 @@ const DashboardIsland = ({
           position: 'absolute',
           left: -visibleDepth,
           top: 0,
-          right: 0,
-          bottom: -visibleDepth,
-          borderRadius: 23,
-          opacity: depthReveal,
-          background:
-            'radial-gradient(circle at 2% 12%, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0) 30%), linear-gradient(112deg, #c0b3e8 0%, #ebe6fb 13%, #ffffff 46%, #f7f5ff 70%, #d3c7e7 100%)',
-          border: '1px solid rgba(255,255,255,0.72)',
+          width: `calc(100% + ${visibleDepth}px)`,
+          height: `calc(100% + ${visibleDepth}px)`,
+          borderRadius: 24,
+          opacity: wallOpacity,
+          // One clipped shell instead of separate side/bottom/corner panels.
+          // The top-left polygon edge is the perspective "cut" behind the face.
+          clipPath: `polygon(${visibleDepth * 1.75}px 4px, 100% 4px, 100% calc(100% - ${visibleDepth}px), calc(100% - ${visibleDepth * 0.12}px) calc(100% - ${visibleDepth * 0.12}px), calc(100% - ${visibleDepth}px) 100%, 0 100%, 0 ${visibleDepth * 2.25}px)`,
+          background: [
+            'linear-gradient(132deg, rgba(255,255,255,0.72) 0%, rgba(235,228,250,0.86) 18%, rgba(184,169,218,0.9) 49%, rgba(91,74,136,0.96) 100%)',
+            'radial-gradient(ellipse 90% 64% at 20% 12%, rgba(255,255,255,0.48), rgba(255,255,255,0) 56%)',
+            'linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 32%, rgba(35,26,66,0.2) 100%)',
+          ].join(', '),
           boxShadow:
-            'inset 10px 0 16px rgba(255,255,255,0.72), inset -10px -10px 18px rgba(91,74,135,0.1), -3px 10px 15px rgba(0,0,0,0.07)',
-          transform: `translateZ(${-cardDepth * 0.42 * depthReveal}px)`,
+            'inset 12px 10px 18px rgba(255,255,255,0.3), inset -8px -10px 18px rgba(35,27,67,0.28), 0 10px 22px rgba(0,0,0,0.1)',
+          zIndex: 1,
         }}
       />
       <div
@@ -1035,14 +1081,39 @@ const DashboardIsland = ({
           position: 'absolute',
           inset: 0,
           borderRadius: 22,
-          border: `1px solid ${colors.lightBorder}`,
-          borderTop: `3px solid ${accent}`,
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.985), rgba(250,250,253,0.965))',
-          boxShadow: cardShadow,
+          border: 'none',
+          borderTop: `4px solid ${accent}`,
+          background: [
+            'linear-gradient(152deg, rgba(255,255,255,1) 0%, rgba(253,252,255,1) 38%, rgba(248,246,253,1) 100%)',
+            'radial-gradient(ellipse 85% 65% at 14% 10%, rgba(255,255,255,0.98), rgba(255,255,255,0) 58%)',
+            'radial-gradient(ellipse 70% 55% at 92% 88%, rgba(124,58,237,0.045), rgba(124,58,237,0) 52%)',
+            'linear-gradient(180deg, rgba(252,251,254,1), rgba(247,245,252,1))',
+          ].join(', '),
+          boxShadow: [
+            cardShadow,
+            'inset 0 0 0 1px rgba(231,228,239,0.95)',
+            '0 0 7px rgba(124,58,237,0.14)',
+            `inset 0 -16px 30px rgba(112,87,157,${0.032 + 0.038 * depthReveal})`,
+          ].join(', '),
           overflow: 'visible',
-          transform: `translateZ(${faceLift}px)`,
+          zIndex: 3,
         }}
       >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            borderRadius: 22,
+            pointerEvents: 'none',
+            opacity: mix(0.58, 0.78, depthReveal),
+            background: [
+              'linear-gradient(135deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 100%)',
+              'linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0) 44%)',
+              'radial-gradient(circle at 0% 100%, rgba(124,58,237,0.06), rgba(124,58,237,0) 38%)',
+              'radial-gradient(ellipse 90% 60% at 100% 0%, rgba(96,165,250,0.06), rgba(96,165,250,0) 48%)',
+            ].join(', '),
+          }}
+        />
         {children}
       </div>
     </div>
@@ -1068,8 +1139,10 @@ const IslandHeader = ({
           display: 'grid',
           placeItems: 'center',
           color: '#ffffff',
-          background: 'linear-gradient(135deg, #7c3aed, #9f7aea)',
-          boxShadow: '0 14px 26px rgba(124,58,237,0.26)',
+          background: 'linear-gradient(145deg, #9f7aea 0%, #7c3aed 42%, #6d28d9 100%)',
+          border: '1px solid rgba(255,255,255,0.18)',
+          boxShadow:
+            '0 1px 0 rgba(255,255,255,0.28) inset, 0 14px 28px rgba(124,58,237,0.28), 0 4px 10px rgba(76,29,149,0.15)',
         }}
       >
         {icon}
@@ -1091,13 +1164,14 @@ const CertificateIsland = ({frame, fps}: {frame: number; fps: number}) => (
           marginTop: 24,
           height: 62,
           borderRadius: 16,
-          border: `1px solid ${colors.lightBorder}`,
-          background: '#ffffff',
+          border: '1px solid rgba(231,229,239,0.95)',
+          background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '0 22px',
-          boxShadow: '0 10px 22px rgba(15,23,42,0.035)',
+          boxShadow:
+            '0 1px 0 rgba(255,255,255,0.88) inset, 0 12px 26px rgba(15,23,42,0.042), 0 4px 10px rgba(15,23,42,0.035)',
         }}
       >
         <span style={{fontSize: 14, fontWeight: 720}}>Phishing Awareness Essentials</span>
@@ -1146,13 +1220,15 @@ const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
               style={{
                 height: 54,
                 borderRadius: 15,
-                border: `1px solid ${colors.lightBorder}`,
-                background: '#ffffff',
+                border: '1px solid rgba(231,229,239,0.95)',
+                background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '0 18px',
                 opacity: fade(frame, 186 + index * 5, 204 + index * 5),
+                boxShadow:
+                  '0 1px 0 rgba(255,255,255,0.9) inset, 0 8px 20px rgba(15,23,42,0.036), 0 2px 6px rgba(15,23,42,0.03)',
               }}
             >
               <div>
@@ -1196,9 +1272,10 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
           width: 34,
           height: 34,
           borderRadius: 999,
-          background: 'linear-gradient(135deg, #ef4444, #fb7185)',
+          background: 'linear-gradient(145deg, #fb7185 0%, #ef4444 48%, #dc2626 100%)',
           border: '3px solid #ffffff',
-          boxShadow: '0 14px 28px rgba(239,68,68,0.34)',
+          boxShadow:
+            '0 1px 2px rgba(0,0,0,0.14), 0 3px 8px rgba(220,38,38,0.22), 0 14px 28px rgba(239,68,68,0.32), inset 0 1px 0 rgba(255,255,255,0.35)',
           display: 'grid',
           placeItems: 'center',
           color: '#ffffff',
@@ -1215,9 +1292,11 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
             marginTop: 18,
             minHeight: 62,
             borderRadius: 16,
-            border: `1px solid ${colors.lightBorder}`,
-            background: '#ffffff',
-            boxShadow: '0 10px 22px rgba(15,23,42,0.035)',
+            border: '1px solid rgba(231,229,239,0.95)',
+            background:
+              'linear-gradient(180deg, #ffffff 0%, #fcfbfe 100%), radial-gradient(ellipse 80% 90% at 12% 20%, rgba(255,255,255,1), rgba(252,251,254,0.6) 55%)',
+            boxShadow:
+              '0 1px 0 rgba(255,255,255,0.85) inset, 0 10px 24px rgba(15,23,42,0.045), 0 3px 8px rgba(15,23,42,0.04), 0 0 0 1px rgba(124,58,237,0.04)',
             padding: '0 16px',
             display: 'grid',
             gridTemplateColumns: '38px 1fr auto',
@@ -1265,7 +1344,24 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
             8 min
           </span>
         </div>
-        <div style={{display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: 14, height: 34, padding: '0 15px', borderRadius: 10, background: colors.primary, color: '#ffffff', fontSize: 13, fontWeight: 780, boxShadow: '0 12px 22px rgba(124,58,237,0.22)'}}>
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 7,
+            marginTop: 14,
+            height: 34,
+            padding: '0 15px',
+            borderRadius: 10,
+            background: 'linear-gradient(180deg, #8b5cf6 0%, #7c3aed 48%, #6d28d9 100%)',
+            color: '#ffffff',
+            fontSize: 13,
+            fontWeight: 780,
+            border: '1px solid rgba(255,255,255,0.14)',
+            boxShadow:
+              '0 1px 0 rgba(255,255,255,0.22) inset, 0 10px 22px rgba(124,58,237,0.26), 0 3px 10px rgba(76,29,149,0.18)',
+          }}
+        >
           Start course <ChevronRight size={14} />
         </div>
       </div>
@@ -1280,7 +1376,21 @@ const WeekIsland = ({frame, fps}: {frame: number; fps: number}) => (
         <div style={{fontSize: 17, fontWeight: 780}}>This Week</div>
         <span style={{fontSize: 12, color: colors.primary, fontWeight: 760, padding: '6px 12px', borderRadius: 999, background: 'rgba(124,58,237,0.09)', border: '1px solid rgba(124,58,237,0.18)'}}>Active</span>
       </div>
-      <div style={{marginTop: 19, borderRadius: 18, background: 'linear-gradient(180deg, rgba(124,58,237,0.08), rgba(124,58,237,0.04))', border: '1px solid rgba(124,58,237,0.15)', height: 112, display: 'grid', gridTemplateColumns: '1fr 1px 1fr', alignItems: 'center'}}>
+      <div
+        style={{
+          marginTop: 19,
+          borderRadius: 18,
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.45), rgba(124,58,237,0.06)), linear-gradient(180deg, rgba(124,58,237,0.09), rgba(124,58,237,0.04))',
+          border: '1px solid rgba(124,58,237,0.16)',
+          height: 112,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1px 1fr',
+          alignItems: 'center',
+          boxShadow:
+            '0 1px 0 rgba(255,255,255,0.65) inset, 0 10px 22px rgba(124,58,237,0.07), 0 2px 6px rgba(15,23,42,0.04)',
+        }}
+      >
         <div style={{textAlign: 'center'}}>
           <Clock size={18} color="#9b96a6" />
           <div style={{fontSize: 54, fontWeight: 820, color: '#70717d', lineHeight: 1, marginTop: 3}}>7</div>
