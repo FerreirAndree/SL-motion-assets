@@ -1,4 +1,13 @@
-import {Bell} from 'lucide-react';
+import {
+  Award,
+  BarChart3,
+  Bell,
+  BookOpen,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+} from 'lucide-react';
+import type {CSSProperties, ReactNode} from 'react';
 import {
   AbsoluteFill,
   interpolate,
@@ -102,6 +111,16 @@ const easeInOutCubic = (value: number) => {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 };
 
+/** Hermite smoothstep between two frame/value edges. */
+const smoothStep = (edge0: number, edge1: number, value: number) => {
+  const x = clamp01((value - edge0) / (edge1 - edge0));
+  return x * x * (3 - 2 * x);
+};
+
+/** Smooth rise/fall pulse. */
+const smoothBump = (value: number, riseStart: number, riseEnd: number, fallStart: number, fallEnd: number) =>
+  smoothStep(riseStart, riseEnd, value) * (1 - smoothStep(fallStart, fallEnd, value));
+
 /** Interpolate a count with eased progress. */
 const smoothCount = (frame: number, start: number, end: number, from: number, to: number) => {
   const progress = easeOutCubic((frame - start) / (end - start));
@@ -171,6 +190,18 @@ const riskGridY = [
 const riskDotY: Record<string, number> = {
   JAN: 400, FEB: 386, MAR: 360, APR: 360,
   MAY: 310, JUN: 246, JUL: 196, AUG: 140, SEP: 80,
+};
+
+const F2_DASHBOARD_START = 140;
+const F2_DASHBOARD_DROP_START = 150;
+const F2_DASHBOARD_DROP_LAND = 210;
+const F2_DASHBOARD_GRAPH_FADE_END = 238;
+
+const dashboardGraphRect = {
+  left: 48,
+  top: 398,
+  width: 1020,
+  height: 562,
 };
 
 // ─── Cursor Components (shared with F1) ───────────────────────────────────────
@@ -251,6 +282,39 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
   const tiltY = tiltProgress * -14;
   const tiltX = 2 + tiltProgress * 3;
 
+  const dropRaw = clamp01((frame - F2_DASHBOARD_DROP_START) / (F2_DASHBOARD_DROP_LAND - F2_DASHBOARD_DROP_START));
+  const dropTravel = easeInOutCubic(dropRaw);
+  const gravityDrop = Math.pow(dropRaw, 1.86);
+  const airLift = -72 * Math.sin(Math.PI * dropRaw);
+  const impact = smoothBump(
+    frame,
+    F2_DASHBOARD_DROP_LAND - 3,
+    F2_DASHBOARD_DROP_LAND + 2,
+    F2_DASHBOARD_DROP_LAND + 4,
+    F2_DASHBOARD_DROP_LAND + 18,
+  );
+  const settle = spring({
+    frame: Math.max(0, frame - F2_DASHBOARD_DROP_LAND),
+    fps,
+    config: {damping: 12, stiffness: 150, mass: 0.78},
+  });
+
+  const cardLeft = mix(160, dashboardGraphRect.left, dropTravel);
+  const cardTop =
+    mix(140, dashboardGraphRect.top, gravityDrop) +
+    airLift +
+    graphY -
+    impact * 7 +
+    (1 - settle) * 18 * dropRaw;
+  const cardWidth = mix(1280, dashboardGraphRect.width, dropTravel);
+  const cardHeight = mix(720, dashboardGraphRect.height, dropTravel);
+  const dropRotateX = mix(tiltX, 0, dropTravel) + impact * 3.8;
+  const dropRotateY = mix(tiltY, 0, dropTravel);
+  const dropRotateZ = -2.2 * Math.sin(Math.PI * dropRaw) + impact * 0.42;
+  const dropScale = graphScale * (1 - impact * 0.018);
+  const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 18, frame);
+  const diagonalWipe = mix(-28, 220, lightModeReveal);
+
   const revealX = 70 + lineProgress * 1140;
 
   return (
@@ -258,24 +322,49 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
       style={{
         position: 'absolute',
         inset: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 5,
+        zIndex: 14,
+        pointerEvents: 'none',
       }}
     >
+      <div
+        style={{
+          position: 'absolute',
+          left: dashboardGraphRect.left + 30,
+          top: dashboardGraphRect.top + dashboardGraphRect.height - 18,
+          width: dashboardGraphRect.width - 60,
+          height: 38,
+          borderRadius: '50%',
+          background: 'rgba(0,0,0,0.38)',
+          filter: 'blur(20px)',
+          opacity:
+            smoothBump(
+              frame,
+              F2_DASHBOARD_DROP_START + 16,
+              F2_DASHBOARD_DROP_LAND + 2,
+              F2_DASHBOARD_DROP_LAND + 10,
+              F2_DASHBOARD_GRAPH_FADE_END,
+            ) * 0.85,
+          transform: `scaleX(${0.46 + dropTravel * 0.54}) scaleY(${0.55 + impact * 0.45})`,
+          transformOrigin: '50% 50%',
+        }}
+      />
       {/* Card */}
       <div
         style={{
-          width: 1280,
-          height: 720,
-          borderRadius: 28,
+          position: 'absolute',
+          left: cardLeft,
+          top: cardTop,
+          width: cardWidth,
+          height: cardHeight,
+          borderRadius: mix(28, 24, dropTravel),
           background: 'linear-gradient(180deg, #16131f 0%, #0f0c18 100%)',
           border: '1px solid rgba(167,139,250,0.1)',
           boxShadow:
-            '0 60px 120px -30px rgba(0,0,0,0.7), 0 30px 60px -20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04), inset 0 1px 0 rgba(255,255,255,0.06)',
+            dropRaw > 0
+              ? `0 ${60 - impact * 14}px ${130 - impact * 28}px -34px rgba(0,0,0,${0.74 + impact * 0.1}), 0 ${26 + impact * 8}px ${54 + impact * 16}px -22px rgba(0,0,0,0.58), 0 0 0 1px rgba(255,255,255,0.045), inset 0 1px 0 rgba(255,255,255,0.06)`
+              : '0 60px 120px -30px rgba(0,0,0,0.7), 0 30px 60px -20px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04), inset 0 1px 0 rgba(255,255,255,0.06)',
           overflow: 'hidden',
-          transform: `translateY(${graphY}px) scale(${graphScale}) perspective(1800px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`,
+          transform: `perspective(1800px) rotateX(${dropRotateX}deg) rotateY(${dropRotateY}deg) rotateZ(${dropRotateZ}deg) scale(${dropScale})`,
           transformOrigin: '50% 50%',
           display: 'flex',
           flexDirection: 'column' as const,
@@ -285,18 +374,19 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
         {/* ── Header ── */}
         <div
           style={{
-            padding: '28px 52px 0',
+            padding: '24px 52px 0',
             opacity: headerIn,
             transform: `translateY(${mix(10, 0, headerIn)}px)`,
             flexShrink: 0,
+            overflow: 'hidden',
           }}
         >
-          <div style={{fontSize: 34, fontWeight: 800, color: colors.text, marginBottom: 28}}>Risk Trend</div>
+          <div style={{fontSize: 31, fontWeight: 800, color: colors.text, marginBottom: 16}}>Risk Trend</div>
           <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
           <div>
             {/* Risk number + trend as inline sentence */}
-            <div style={{display: 'flex', alignItems: 'flex-start', gap: 10}}>
-              <span style={{fontSize: 76, fontWeight: 800, color: colors.text, letterSpacing: -3, lineHeight: 0.85}}>
+            <div style={{display: 'flex', alignItems: 'flex-start', gap: 7}}>
+              <span style={{fontSize: 58, fontWeight: 800, color: colors.text, letterSpacing: -2, lineHeight: 0.88}}>
                 {percentValue}
               </span>
               <span
@@ -305,19 +395,19 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
                   transform: `translateX(${mix(-6, 0, trendIn)}px)`,
                   display: 'flex',
                   alignItems: 'baseline',
-                  gap: 8,
-                  marginTop: 4,
+                  gap: 5,
+                  marginTop: 1,
                 }}
               >
-                <span style={{fontSize: 32, fontWeight: 500, color: colors.amber, letterSpacing: -1, lineHeight: 1}}>
+                <span style={{fontSize: 22, fontWeight: 600, color: colors.amber, letterSpacing: -0.4, lineHeight: 1}}>
                   ↑{trendValue}
                 </span>
-                <span style={{fontSize: 24, fontWeight: 500, color: colors.amber}}>
+                <span style={{fontSize: 17, fontWeight: 600, color: colors.amber}}>
                   this quarter
                 </span>
               </span>
             </div>
-            <div style={{fontSize: 16, fontWeight: 750, color: 'rgba(161,161,170,0.5)', letterSpacing: 2, textTransform: 'uppercase' as const, marginTop: 8}}>
+            <div style={{fontSize: 12, fontWeight: 750, color: 'rgba(161,161,170,0.5)', letterSpacing: 1.7, textTransform: 'uppercase' as const, marginTop: 4}}>
               Risk Score
             </div>
           </div>
@@ -455,6 +545,174 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
             </g>
           </svg>
         </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            background: 'linear-gradient(180deg, #ffffff 0%, #f8f7fc 100%)',
+            boxShadow: 'inset 0 0 0 1px rgba(124,58,237,0.14), inset 0 1px 0 rgba(255,255,255,0.9)',
+            clipPath: `polygon(0 0, ${diagonalWipe}% 0, 0 ${diagonalWipe}%)`,
+          }}
+        >
+          <div
+            style={{
+              padding: '24px 52px 0',
+              opacity: headerIn,
+              transform: `translateY(${mix(10, 0, headerIn)}px)`,
+              flexShrink: 0,
+              overflow: 'hidden',
+            }}
+          >
+            <div style={{fontSize: 31, fontWeight: 800, color: colors.lightText, marginBottom: 16}}>Risk Trend</div>
+            <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+            <div>
+              <div style={{display: 'flex', alignItems: 'flex-start', gap: 7}}>
+                <span style={{fontSize: 58, fontWeight: 800, color: colors.lightText, letterSpacing: -2, lineHeight: 0.88}}>
+                  {percentValue}
+                </span>
+                <span
+                  style={{
+                    opacity: trendIn,
+                    transform: `translateX(${mix(-6, 0, trendIn)}px)`,
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: 5,
+                    marginTop: 1,
+                  }}
+                >
+                  <span style={{fontSize: 22, fontWeight: 600, color: colors.amber, letterSpacing: -0.4, lineHeight: 1}}>
+                    ↑{trendValue}
+                  </span>
+                  <span style={{fontSize: 17, fontWeight: 600, color: colors.amber}}>
+                    this quarter
+                  </span>
+                </span>
+              </div>
+              <div style={{fontSize: 12, fontWeight: 750, color: '#9b97a6', letterSpacing: 1.7, textTransform: 'uppercase' as const, marginTop: 4}}>
+                Risk Score
+              </div>
+            </div>
+            <div style={{display: 'flex', gap: 0, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(124,58,237,0.12)', background: '#ffffff'}}>
+              {(['Year', 'Month', 'Week'] as const).map((label) => {
+                const isActive = label === 'Year';
+                return (
+                  <div
+                    key={label}
+                    style={{
+                      padding: '10px 28px',
+                      fontSize: 16,
+                      fontWeight: 700,
+                      letterSpacing: 0.5,
+                      color: isActive ? '#ffffff' : '#9b97a6',
+                      background: isActive ? colors.primary : 'transparent',
+                      borderRight: label !== 'Week' ? '1px solid rgba(124,58,237,0.09)' : 'none',
+                    }}
+                  >
+                    {label.toUpperCase()}
+                  </div>
+                );
+              })}
+            </div>
+            </div>
+          </div>
+
+          <div style={{flex: 1, position: 'relative', marginTop: -4}}>
+            <svg
+              viewBox="0 0 1280 460"
+              preserveAspectRatio="xMidYMid meet"
+              style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}
+            >
+              <defs>
+                <linearGradient id="f2-risk-light-stroke" x1="0" x2="1" y1="0" y2="0">
+                  <stop offset="0" stopColor={colors.primarySoft} />
+                  <stop offset="0.68" stopColor={colors.primary} />
+                  <stop offset="1" stopColor={colors.amber} />
+                </linearGradient>
+                <linearGradient id="f2-risk-light-area" x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stopColor="rgba(124,58,237,0.18)" />
+                  <stop offset="1" stopColor="rgba(124,58,237,0.015)" />
+                </linearGradient>
+                <clipPath id="f2-light-reveal">
+                  <rect x="0" y="0" width={revealX} height="460" />
+                </clipPath>
+              </defs>
+
+              <g opacity={cardIn * 0.82}>
+                {riskGridY.map((g) => (
+                  <line key={g.y} x1="50" x2="1230" y1={g.y} y2={g.y} stroke="#e8e5ef" strokeWidth="1" />
+                ))}
+                <line x1="50" x2="1230" y1="440" y2="440" stroke="#ded9ea" strokeWidth="1" />
+              </g>
+
+              <g opacity={cardIn * 0.72}>
+                {riskGridY.map((g) => (
+                  <text key={g.label} x="38" y={g.y + 5} fill="#8b8797" fontSize="12" fontWeight="700" textAnchor="end">
+                    {g.label}
+                  </text>
+                ))}
+              </g>
+
+              <g opacity={cardIn * 0.76}>
+                {riskMonths.map((m) => (
+                  <text key={m.label} x={m.x} y="455" fill="#8b8797" fontSize="12" fontWeight="800" textAnchor="middle" letterSpacing="1">
+                    {m.label}
+                  </text>
+                ))}
+              </g>
+
+              <path d={riskAreaPath} fill="url(#f2-risk-light-area)" clipPath="url(#f2-light-reveal)" opacity={cardIn * 0.9} />
+
+              <path
+                d={riskLinePath}
+                pathLength="1"
+                stroke="rgba(124,58,237,0.16)"
+                strokeWidth="22"
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray="1"
+                strokeDashoffset={1 - lineProgress}
+                opacity={0.4}
+              />
+
+              <path
+                d={riskLinePath}
+                pathLength="1"
+                stroke="url(#f2-risk-light-stroke)"
+                strokeWidth="5"
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray="1"
+                strokeDashoffset={1 - lineProgress}
+              />
+
+              {riskMonths.map((m) => {
+                const monthFrac = (m.x - 70) / 1140;
+                const visible = lineProgress >= monthFrac ? 1 : 0;
+                const y = riskDotY[m.label] ?? 300;
+                return (
+                  <circle key={m.label} cx={m.x} cy={y} r="3.5" fill={colors.primary} opacity={visible * cardIn} />
+                );
+              })}
+
+              <g opacity={dotIn}>
+                <circle
+                  cx={riskEndPoint.x}
+                  cy={riskEndPoint.y}
+                  r={10 + pulse * 14}
+                  fill="none"
+                  stroke={colors.amber}
+                  strokeWidth="2"
+                  opacity={0.3 * (1 - pulse * 0.6)}
+                />
+                <circle cx={riskEndPoint.x} cy={riskEndPoint.y} r="6" fill={colors.amber} />
+                <circle cx={riskEndPoint.x} cy={riskEndPoint.y} r="11" fill="none" stroke={colors.amber} strokeWidth="2" opacity="0.5" />
+              </g>
+            </svg>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -504,6 +762,7 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
 
   /** Quick opacity ramp paired with bloom (not "fade-first" choreography). */
   const shellAppear = fade(frame, F2_NOTIFY_START - 4, F2_NOTIFY_START + 4);
+  const shellExit = 1 - fade(frame, 188, 218);
 
   const dingT = frame - F2_NOTIFY_BELL_DING_START;
   /** Long enough for a natural tail; widen happens mid-choreography (not clipped at expand frame). */
@@ -563,7 +822,8 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
         top: 26,
         left: 30,
         zIndex: 25,
-        opacity: shellAppear,
+        opacity: shellAppear * shellExit,
+        transform: `translateY(${-10 * (1 - shellExit)}px)`,
         pointerEvents: 'none',
       }}
     >
@@ -663,6 +923,327 @@ const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
 
 // ─── Main Composition ─────────────────────────────────────────────────────────
 
+// Section 3: Dashboard islands + graph landing
+
+const cardShadow =
+  '0 34px 70px -38px rgba(0,0,0,0.72), 0 16px 34px -24px rgba(124,58,237,0.38), inset 0 1px 0 rgba(255,255,255,0.92)';
+
+const DashboardIsland = ({
+  frame,
+  fps,
+  start,
+  style,
+  children,
+  accent = colors.primary,
+}: {
+  frame: number;
+  fps: number;
+  start: number;
+  style: CSSProperties;
+  children: ReactNode;
+  accent?: string;
+}) => {
+  const enter = spring({
+    frame: Math.max(0, frame - start),
+    fps,
+    config: {damping: 16, stiffness: 112, mass: 0.82},
+  });
+  const appear = fade(frame, start - 8, start + 14);
+  const impact = smoothBump(frame, start + 10, start + 15, start + 18, start + 32);
+  const rotateX = mix(11, 0, clamp01(enter)) - impact * 1.4;
+  const y = (1 - clamp01(enter)) * 34 + impact * 4;
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        borderRadius: 22,
+        border: `1px solid ${colors.lightBorder}`,
+        borderTop: `3px solid ${accent}`,
+        background: 'linear-gradient(180deg, rgba(255,255,255,0.98), rgba(250,250,253,0.96))',
+        boxShadow: cardShadow,
+        color: colors.lightText,
+        overflow: 'hidden',
+        opacity: appear,
+        transform: `perspective(1400px) translateY(${y}px) rotateX(${rotateX}deg) scale(${0.976 + clamp01(enter) * 0.024})`,
+        transformOrigin: '50% 100%',
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
+};
+
+const IslandHeader = ({
+  icon,
+  title,
+  subtitle,
+}: {
+  icon?: ReactNode;
+  title: string;
+  subtitle: string;
+}) => (
+  <div style={{display: 'flex', alignItems: 'center', gap: 16}}>
+    {icon ? (
+      <div
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 15,
+          display: 'grid',
+          placeItems: 'center',
+          color: '#ffffff',
+          background: 'linear-gradient(135deg, #7c3aed, #9f7aea)',
+          boxShadow: '0 14px 26px rgba(124,58,237,0.26)',
+        }}
+      >
+        {icon}
+      </div>
+    ) : null}
+    <div>
+      <div style={{fontSize: 21, fontWeight: 760, letterSpacing: 0, color: colors.lightText}}>{title}</div>
+      <div style={{fontSize: 13, color: colors.lightMuted, marginTop: 4}}>{subtitle}</div>
+    </div>
+  </div>
+);
+
+const CertificateIsland = ({frame, fps}: {frame: number; fps: number}) => (
+  <DashboardIsland frame={frame} fps={fps} start={166} style={{left: 48, top: 100, width: 690, height: 214}}>
+    <div style={{padding: '32px 32px 26px'}}>
+      <IslandHeader icon={<Award size={24} strokeWidth={2.4} />} title="Your Certificates" subtitle="1 earned certificate" />
+      <div
+        style={{
+          marginTop: 24,
+          height: 62,
+          borderRadius: 16,
+          border: `1px solid ${colors.lightBorder}`,
+          background: '#ffffff',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 22px',
+          boxShadow: '0 10px 22px rgba(15,23,42,0.035)',
+        }}
+      >
+        <span style={{fontSize: 14, fontWeight: 720}}>Phishing Awareness Essentials</span>
+        <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
+          <span
+            style={{
+              fontSize: 12,
+              fontWeight: 760,
+              color: colors.primary,
+              padding: '8px 12px',
+              borderRadius: 999,
+              background: 'rgba(124,58,237,0.08)',
+              border: '1px solid rgba(124,58,237,0.16)',
+            }}
+          >
+            Until 28/03/2027
+          </span>
+          <ExternalLink size={15} color="#a1a1aa" />
+        </div>
+      </div>
+    </div>
+  </DashboardIsland>
+);
+
+const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
+  const rows = [
+    {name: 'Payroll Review Notice', date: 'Jan 12, 2026', status: 'Reported', color: colors.primary},
+    {name: 'VPN Reset Required', date: 'Feb 18, 2026', status: 'Ignored', color: colors.amber},
+    {name: 'Unusual Sign-in Attempt', date: 'Apr 8, 2026', status: 'Phished', color: colors.red},
+  ];
+
+  return (
+    <DashboardIsland frame={frame} fps={fps} start={174} style={{left: 845, top: 84, width: 680, height: 284}}>
+      <div style={{padding: '30px 30px 24px'}}>
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+          <IslandHeader icon={<BarChart3 size={24} strokeWidth={2.4} />} title="Recent Campaigns" subtitle="3 phishing simulations" />
+          <div style={{display: 'flex', gap: 10}}>
+            <span style={{fontSize: 12, fontWeight: 730, color: colors.red, padding: '7px 12px', borderRadius: 999, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.18)'}}>1 phished</span>
+            <span style={{fontSize: 12, fontWeight: 730, color: colors.primary, padding: '7px 12px', borderRadius: 999, background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.18)'}}>1 reported</span>
+          </div>
+        </div>
+        <div style={{display: 'grid', gap: 11, marginTop: 20}}>
+          {rows.map((row, index) => (
+            <div
+              key={row.name}
+              style={{
+                height: 54,
+                borderRadius: 15,
+                border: `1px solid ${colors.lightBorder}`,
+                background: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 18px',
+                opacity: fade(frame, 186 + index * 5, 204 + index * 5),
+              }}
+            >
+              <div>
+                <div style={{fontSize: 14, fontWeight: 760}}>{row.name}</div>
+                <div style={{fontSize: 11, color: colors.lightMuted, marginTop: 4}}>{row.date}</div>
+              </div>
+              <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                <span style={{width: 6, height: 6, borderRadius: 999, background: row.color}} />
+                <span style={{fontSize: 12, fontWeight: 730, color: row.color}}>{row.status}</span>
+                <ChevronRight size={14} color="#b8b5c2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </DashboardIsland>
+  );
+};
+
+const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
+  const pulse = smoothBump(frame, 216, 225, 238, 260);
+  return (
+    <DashboardIsland
+      frame={frame}
+      fps={fps}
+      start={190}
+      style={{
+        left: 1096,
+        top: 420 - pulse * 8,
+        width: 430,
+        height: 204,
+        overflow: 'visible',
+        boxShadow: `${cardShadow}, 0 0 ${38 * pulse}px rgba(124,58,237,${0.16 * pulse})`,
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          top: -13,
+          right: -13,
+          width: 34,
+          height: 34,
+          borderRadius: 999,
+          background: 'linear-gradient(135deg, #ef4444, #fb7185)',
+          border: '3px solid #ffffff',
+          boxShadow: '0 14px 28px rgba(239,68,68,0.34)',
+          display: 'grid',
+          placeItems: 'center',
+          color: '#ffffff',
+          fontSize: 14,
+          fontWeight: 860,
+        }}
+      >
+        1
+      </div>
+      <div style={{padding: '25px 28px 22px'}}>
+        <div style={{fontSize: 21, fontWeight: 790}}>Assigned Training</div>
+        <div
+          style={{
+            marginTop: 18,
+            minHeight: 62,
+            borderRadius: 16,
+            border: `1px solid ${colors.lightBorder}`,
+            background: '#ffffff',
+            boxShadow: '0 10px 22px rgba(15,23,42,0.035)',
+            padding: '0 16px',
+            display: 'grid',
+            gridTemplateColumns: '38px 1fr auto',
+            gap: 12,
+            alignItems: 'center',
+          }}
+        >
+          <div
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 13,
+              display: 'grid',
+              placeItems: 'center',
+              background: 'linear-gradient(135deg, rgba(124,58,237,0.14), rgba(167,139,250,0.09))',
+              color: colors.primary,
+              border: '1px solid rgba(124,58,237,0.13)',
+            }}
+          >
+            <div
+              style={{
+                width: 23,
+                height: 23,
+                background: colors.primary,
+                maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+                WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+                maskRepeat: 'no-repeat',
+                WebkitMaskRepeat: 'no-repeat',
+                maskPosition: 'center',
+                WebkitMaskPosition: 'center',
+                maskSize: 'contain',
+                WebkitMaskSize: 'contain',
+              }}
+            />
+          </div>
+          <div>
+            <div style={{fontSize: 17, fontWeight: 810, lineHeight: 1.18, color: colors.lightText}}>
+              Credential Theft Defense
+            </div>
+            <div style={{fontSize: 12, color: colors.lightMuted, marginTop: 5, fontWeight: 620}}>
+              Recommended after recent risk increase
+            </div>
+          </div>
+          <span style={{fontSize: 11, color: colors.lightMuted, fontWeight: 740, whiteSpace: 'nowrap'}}>
+            8 min
+          </span>
+        </div>
+        <div style={{display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: 14, height: 34, padding: '0 15px', borderRadius: 10, background: colors.primary, color: '#ffffff', fontSize: 13, fontWeight: 780, boxShadow: '0 12px 22px rgba(124,58,237,0.22)'}}>
+          Start course <ChevronRight size={14} />
+        </div>
+      </div>
+    </DashboardIsland>
+  );
+};
+
+const WeekIsland = ({frame, fps}: {frame: number; fps: number}) => (
+  <DashboardIsland frame={frame} fps={fps} start={198} style={{left: 1096, top: 690, width: 430, height: 206}}>
+    <div style={{padding: '27px 30px'}}>
+      <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+        <div style={{fontSize: 17, fontWeight: 780}}>This Week</div>
+        <span style={{fontSize: 12, color: colors.primary, fontWeight: 760, padding: '6px 12px', borderRadius: 999, background: 'rgba(124,58,237,0.09)', border: '1px solid rgba(124,58,237,0.18)'}}>Active</span>
+      </div>
+      <div style={{marginTop: 19, borderRadius: 18, background: 'linear-gradient(180deg, rgba(124,58,237,0.08), rgba(124,58,237,0.04))', border: '1px solid rgba(124,58,237,0.15)', height: 112, display: 'grid', gridTemplateColumns: '1fr 1px 1fr', alignItems: 'center'}}>
+        <div style={{textAlign: 'center'}}>
+          <Clock size={18} color="#9b96a6" />
+          <div style={{fontSize: 54, fontWeight: 820, color: '#70717d', lineHeight: 1, marginTop: 3}}>7</div>
+          <div style={{fontSize: 11, color: '#9b96a6', fontWeight: 730}}>hours</div>
+        </div>
+        <div style={{height: 70, background: 'rgba(124,58,237,0.14)'}} />
+        <div style={{textAlign: 'center'}}>
+          <BookOpen size={18} color="#9b96a6" />
+          <div style={{fontSize: 54, fontWeight: 820, color: '#70717d', lineHeight: 1, marginTop: 3}}>4</div>
+          <div style={{fontSize: 11, color: '#9b96a6', fontWeight: 730}}>modules</div>
+        </div>
+      </div>
+    </div>
+  </DashboardIsland>
+);
+
+const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
+  const sceneIn = fade(frame, F2_DASHBOARD_START, F2_DASHBOARD_START + 26);
+
+  return (
+    <AbsoluteFill style={{zIndex: 7, opacity: sceneIn, pointerEvents: 'none'}}>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'radial-gradient(circle at 48% 64%, rgba(167,139,250,0.16), transparent 34%), radial-gradient(circle at 88% 25%, rgba(124,58,237,0.14), transparent 28%)',
+        }}
+      />
+      <CertificateIsland frame={frame} fps={fps} />
+      <CampaignIsland frame={frame} fps={fps} />
+      <AssignedTrainingIsland frame={frame} fps={fps} />
+      <WeekIsland frame={frame} fps={fps} />
+    </AbsoluteFill>
+  );
+};
+
 export const F2TrainingMomentum = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -693,13 +1274,14 @@ export const F2TrainingMomentum = () => {
       />
 
       {/* ── Section 1: Risk Graph (Hero) ── */}
+      <DashboardReveal frame={frame} fps={fps} />
       <RiskGraphHero frame={frame} fps={fps} />
 
       {/* ── Section 2: Notification Beat (~2.9s–5s) ── */}
       <NotificationBeat frame={frame} fps={fps} />
 
       {/* ── Section 3: Dashboard Reveal ── */}
-      {/* TODO */}
+      {/* Implemented above so the graph can fall over the target surface */}
 
       {/* ── Section 4: Card Focus + Cursor ── */}
       {/* TODO */}
