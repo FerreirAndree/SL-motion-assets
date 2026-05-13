@@ -204,6 +204,12 @@ const F2_DASHBOARD_DROP_LAND = 210;
 const F2_DASHBOARD_GRAPH_FADE_END = 238;
 const F2_DASHBOARD_CAMERA_START = 264;
 const F2_DASHBOARD_CAMERA_END = 334;
+const F2_CARD_FOCUS_START = 336;
+const F2_CARD_FOCUS_END = 382;
+const F2_CURSOR_ENTER_START = 372;
+const F2_CURSOR_CLICK_FRAME = 434;
+const F2_CARD_FOCUS_EXIT_START = 456;
+const F2_CARD_FOCUS_EXIT_END = 486;
 
 const dashboardGraphRect = {
   left: 48,
@@ -229,6 +235,12 @@ const getDashboardCamera = (frame: number, _fps: number) => {
       `scale(${mix(1, 0.948, cameraTravel)})`,
     ].join(' '),
   };
+};
+
+const getCardFocusProgress = (frame: number) => {
+  const focusIn = smootherStep01((frame - F2_CARD_FOCUS_START) / (F2_CARD_FOCUS_END - F2_CARD_FOCUS_START));
+  const focusOut = smootherStep01((frame - F2_CARD_FOCUS_EXIT_START) / (F2_CARD_FOCUS_EXIT_END - F2_CARD_FOCUS_EXIT_START));
+  return focusIn * (1 - focusOut);
 };
 
 // ─── Cursor Components (shared with F1) ───────────────────────────────────────
@@ -290,7 +302,15 @@ const AmbientGrid = () => (
 
 // ─── Section 1: Risk Graph Hero ───────────────────────────────────────────────
 
-const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
+const RiskGraphHero = ({
+  frame,
+  fps,
+  focusProgress = 0,
+}: {
+  frame: number;
+  fps: number;
+  focusProgress?: number;
+}) => {
   const cardIn = fade(frame, 0, 24);
   const lineProgress = fade(frame, 10, 78);
   const headerIn = fade(frame, 6, 22);
@@ -357,9 +377,11 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
         inset: 0,
         zIndex: 14,
         pointerEvents: 'none',
-        transform: `perspective(1900px) ${camera.transform}`,
+        opacity: 1 - focusProgress * 0.5,
+        transform: `perspective(1900px) ${camera.transform} translate3d(${focusProgress * -7}px, ${focusProgress * 24}px, ${focusProgress * -70}px) scale(${1 - focusProgress * 0.014})`,
         transformOrigin: '42% 58%',
         transformStyle: 'preserve-3d',
+        filter: focusProgress > 0 ? `brightness(${1 - focusProgress * 0.22}) saturate(${1 - focusProgress * 0.18})` : undefined,
       }}
     >
       <div
@@ -1014,6 +1036,9 @@ const DashboardIsland = ({
   style,
   children,
   accent = colors.primary,
+  focusLift = 0,
+  focusScale = 1,
+  focusOpacity = 1,
 }: {
   frame: number;
   fps: number;
@@ -1021,6 +1046,9 @@ const DashboardIsland = ({
   style: CSSProperties;
   children: ReactNode;
   accent?: string;
+  focusLift?: number;
+  focusScale?: number;
+  focusOpacity?: number;
 }) => {
   const enter = smootherStep01((frame - start) / 18);
   const appear = fade(frame, start - 8, start + 14);
@@ -1034,6 +1062,14 @@ const DashboardIsland = ({
   const wallOpacity = depthReveal;
   const groundShadowA = mix(0.26, 0.42, depthReveal);
   const groundShadowB = mix(0.08, 0.16, depthReveal);
+  const baseFilter =
+    depthReveal > 0.04
+      ? `drop-shadow(${mix(-6, -12, depthReveal)}px ${mix(22, 46, depthReveal)}px ${mix(28, 58, depthReveal)}px rgba(0,0,0,${groundShadowA})) drop-shadow(${mix(-3, -6, depthReveal)}px ${mix(10, 20, depthReveal)}px ${mix(16, 34, depthReveal)}px rgba(65,48,110,${groundShadowB}))`
+      : '';
+  const focusFilter =
+    focusLift > 0
+      ? ` drop-shadow(${-22 * focusLift}px ${50 * focusLift}px ${62 * focusLift}px rgba(0,0,0,${0.28 * focusLift})) drop-shadow(0 0 ${42 * focusLift}px rgba(124,58,237,${0.28 * focusLift}))`
+      : '';
 
   return (
     <div
@@ -1042,14 +1078,11 @@ const DashboardIsland = ({
         borderRadius: 22,
         color: colors.lightText,
         overflow: 'visible',
-        opacity: appear,
-        transform: `perspective(1400px) translateY(${y}px) rotateX(${rotateX}deg) scale(${0.98 + enter * 0.02})`,
+        opacity: appear * focusOpacity,
+        transform: `perspective(1400px) translate3d(${-focusLift * 7}px, ${y - focusLift * 38}px, ${focusLift * 96}px) rotateX(${rotateX - focusLift * 1.8}deg) scale(${(0.98 + enter * 0.02) * focusScale})`,
         transformOrigin: '50% 100%',
         transformStyle: 'preserve-3d',
-        filter:
-          depthReveal > 0.04
-            ? `drop-shadow(${mix(-6, -12, depthReveal)}px ${mix(22, 46, depthReveal)}px ${mix(28, 58, depthReveal)}px rgba(0,0,0,${groundShadowA})) drop-shadow(${mix(-3, -6, depthReveal)}px ${mix(10, 20, depthReveal)}px ${mix(16, 34, depthReveal)}px rgba(65,48,110,${groundShadowB}))`
-            : undefined,
+        filter: baseFilter || focusFilter ? `${baseFilter}${focusFilter}` : undefined,
         ...style,
       }}
     >
@@ -1183,8 +1216,28 @@ const IslandHeader = ({
   </div>
 );
 
-const CertificateIsland = ({frame, fps}: {frame: number; fps: number}) => (
-  <DashboardIsland frame={frame} fps={fps} start={166} style={{left: 48, top: 100, width: 690, height: 214}}>
+const getBackgroundIslandFocus = (focusProgress: number) => ({
+  focusLift: -focusProgress * 0.34,
+  focusScale: 1 - focusProgress * 0.014,
+  focusOpacity: 1 - focusProgress * 0.52,
+});
+
+const CertificateIsland = ({
+  frame,
+  fps,
+  focusProgress = 0,
+}: {
+  frame: number;
+  fps: number;
+  focusProgress?: number;
+}) => (
+  <DashboardIsland
+    frame={frame}
+    fps={fps}
+    start={166}
+    style={{left: 48, top: 100, width: 690, height: 214}}
+    {...getBackgroundIslandFocus(focusProgress)}
+  >
     <div style={{padding: '32px 32px 26px'}}>
       <IslandHeader icon={<Award size={24} strokeWidth={2.4} />} title="Your Certificates" subtitle="1 earned certificate" />
       <div
@@ -1224,7 +1277,15 @@ const CertificateIsland = ({frame, fps}: {frame: number; fps: number}) => (
   </DashboardIsland>
 );
 
-const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
+const CampaignIsland = ({
+  frame,
+  fps,
+  focusProgress = 0,
+}: {
+  frame: number;
+  fps: number;
+  focusProgress?: number;
+}) => {
   const rows = [
     {name: 'Payroll Review Notice', date: 'Jan 12, 2026', status: 'Reported', color: colors.primary},
     {name: 'VPN Reset Required', date: 'Feb 18, 2026', status: 'Ignored', color: colors.amber},
@@ -1232,7 +1293,13 @@ const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
   ];
 
   return (
-    <DashboardIsland frame={frame} fps={fps} start={174} style={{left: 845, top: 84, width: 680, height: 284}}>
+    <DashboardIsland
+      frame={frame}
+      fps={fps}
+      start={174}
+      style={{left: 845, top: 84, width: 680, height: 284}}
+      {...getBackgroundIslandFocus(focusProgress)}
+    >
       <div style={{padding: '27px 30px 20px'}}>
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
           <IslandHeader icon={<BarChart3 size={24} strokeWidth={2.4} />} title="Recent Campaigns" subtitle="3 phishing simulations" />
@@ -1276,22 +1343,84 @@ const CampaignIsland = ({frame, fps}: {frame: number; fps: number}) => {
   );
 };
 
-const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
-  const pulse = smoothBump(frame, 216, 225, 238, 260);
+const AssignedTrainingIsland = ({
+  frame,
+  fps,
+  focusProgress = 0,
+}: {
+  frame: number;
+  fps: number;
+  focusProgress?: number;
+}) => {
+  const pulse = Math.max(
+    smoothBump(frame, 216, 225, 238, 260),
+    focusProgress * (0.38 + 0.16 * Math.sin(frame * 0.12)),
+  );
+  const rimSweep = smoothBump(frame, F2_CARD_FOCUS_START + 20, F2_CARD_FOCUS_START + 48, F2_CARD_FOCUS_START + 76, F2_CARD_FOCUS_START + 104);
+  const clickReady = smoothBump(frame, F2_CURSOR_CLICK_FRAME - 24, F2_CURSOR_CLICK_FRAME - 6, F2_CURSOR_CLICK_FRAME + 10, F2_CURSOR_CLICK_FRAME + 30);
   return (
     <DashboardIsland
       frame={frame}
       fps={fps}
       start={190}
+      focusLift={focusProgress * 0.46}
+      focusScale={1 + focusProgress * 0.026}
       style={{
         left: 1096,
-        top: 420 - pulse * 8,
+        top: 420 - pulse * 8 - focusProgress * 4,
         width: 430,
         height: 204,
         overflow: 'visible',
-        boxShadow: `${cardShadow}, 0 0 ${38 * pulse}px rgba(124,58,237,${0.16 * pulse})`,
+        zIndex: focusProgress > 0 ? 35 : undefined,
       }}
     >
+      <div
+        style={{
+          position: 'absolute',
+          inset: -12,
+          borderRadius: 30,
+          opacity: focusProgress,
+          background:
+            'linear-gradient(135deg, rgba(167,139,250,0.34), rgba(124,58,237,0.06) 42%, rgba(52,211,153,0.14) 100%)',
+          filter: 'blur(10px)',
+          transform: `scale(${0.98 + focusProgress * 0.045})`,
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: -4,
+          borderRadius: 26,
+          opacity: focusProgress * 0.86,
+          border: '2px solid rgba(167,139,250,0.54)',
+          boxShadow: `0 0 ${28 + pulse * 28}px rgba(124,58,237,${0.22 + pulse * 0.16}), inset 0 0 18px rgba(167,139,250,0.12)`,
+          pointerEvents: 'none',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: -2,
+          borderRadius: 26,
+          overflow: 'hidden',
+          opacity: focusProgress * rimSweep,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            top: -42,
+            bottom: -42,
+            width: 92,
+            background:
+              'linear-gradient(105deg, transparent, rgba(255,255,255,0.54) 42%, rgba(167,139,250,0.28) 52%, transparent)',
+            transform: `translateX(${mix(-120, 520, rimSweep)}px) rotate(12deg)`,
+            mixBlendMode: 'screen',
+          }}
+        />
+      </div>
       <div
         style={{
           position: 'absolute',
@@ -1303,12 +1432,13 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
           background: 'linear-gradient(145deg, #fb7185 0%, #ef4444 48%, #dc2626 100%)',
           border: '3px solid #ffffff',
           boxShadow:
-            '0 1px 2px rgba(0,0,0,0.14), 0 3px 8px rgba(220,38,38,0.22), 0 14px 28px rgba(239,68,68,0.32), inset 0 1px 0 rgba(255,255,255,0.35)',
+            `0 1px 2px rgba(0,0,0,0.14), 0 3px 8px rgba(220,38,38,0.22), 0 14px ${28 + focusProgress * 16}px rgba(239,68,68,${0.32 + focusProgress * 0.18}), inset 0 1px 0 rgba(255,255,255,0.35)`,
           display: 'grid',
           placeItems: 'center',
           color: '#ffffff',
           fontSize: 14,
           fontWeight: 860,
+          transform: `scale(${1 + clickReady * 0.08})`,
         }}
       >
         1
@@ -1324,7 +1454,7 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
             background:
               'linear-gradient(180deg, #ffffff 0%, #fcfbfe 100%), radial-gradient(ellipse 80% 90% at 12% 20%, rgba(255,255,255,1), rgba(252,251,254,0.6) 55%)',
             boxShadow:
-              '0 1px 0 rgba(255,255,255,0.85) inset, 0 10px 24px rgba(15,23,42,0.045), 0 3px 8px rgba(15,23,42,0.04), 0 0 0 1px rgba(124,58,237,0.04)',
+              `0 1px 0 rgba(255,255,255,0.85) inset, 0 ${10 + focusProgress * 8}px ${24 + focusProgress * 18}px rgba(15,23,42,${0.045 + focusProgress * 0.035}), 0 3px 8px rgba(15,23,42,0.04), 0 0 0 1px rgba(124,58,237,${0.04 + focusProgress * 0.16})`,
             padding: '0 16px',
             display: 'grid',
             gridTemplateColumns: '38px 1fr auto',
@@ -1387,7 +1517,8 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
             fontWeight: 780,
             border: '1px solid rgba(255,255,255,0.14)',
             boxShadow:
-              '0 1px 0 rgba(255,255,255,0.22) inset, 0 10px 22px rgba(124,58,237,0.26), 0 3px 10px rgba(76,29,149,0.18)',
+              `0 1px 0 rgba(255,255,255,0.22) inset, 0 ${10 + clickReady * 7}px ${22 + clickReady * 18}px rgba(124,58,237,${0.26 + clickReady * 0.18}), 0 3px 10px rgba(76,29,149,0.18)`,
+            transform: `translateY(${-clickReady * 1.5}px) scale(${1 + clickReady * 0.025})`,
           }}
         >
           Start course <ChevronRight size={14} />
@@ -1397,8 +1528,22 @@ const AssignedTrainingIsland = ({frame, fps}: {frame: number; fps: number}) => {
   );
 };
 
-const WeekIsland = ({frame, fps}: {frame: number; fps: number}) => (
-  <DashboardIsland frame={frame} fps={fps} start={198} style={{left: 1096, top: 690, width: 430, height: 206}}>
+const WeekIsland = ({
+  frame,
+  fps,
+  focusProgress = 0,
+}: {
+  frame: number;
+  fps: number;
+  focusProgress?: number;
+}) => (
+  <DashboardIsland
+    frame={frame}
+    fps={fps}
+    start={198}
+    style={{left: 1096, top: 690, width: 430, height: 206}}
+    {...getBackgroundIslandFocus(focusProgress)}
+  >
     <div style={{padding: '27px 30px'}}>
       <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
         <div style={{fontSize: 17, fontWeight: 780}}>This Week</div>
@@ -1438,6 +1583,7 @@ const WeekIsland = ({frame, fps}: {frame: number; fps: number}) => (
 const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
   const sceneIn = fade(frame, F2_DASHBOARD_START, F2_DASHBOARD_START + 26);
   const camera = getDashboardCamera(frame, fps);
+  const focus = getCardFocusProgress(frame);
 
   return (
     <AbsoluteFill style={{zIndex: 7, opacity: sceneIn, pointerEvents: 'none'}}>
@@ -1458,11 +1604,94 @@ const DashboardReveal = ({frame, fps}: {frame: number; fps: number}) => {
           transformStyle: 'preserve-3d',
         }}
       >
-        <CertificateIsland frame={frame} fps={fps} />
-        <CampaignIsland frame={frame} fps={fps} />
-        <AssignedTrainingIsland frame={frame} fps={fps} />
-        <WeekIsland frame={frame} fps={fps} />
+        <CertificateIsland frame={frame} fps={fps} focusProgress={focus} />
+        <CampaignIsland frame={frame} fps={fps} focusProgress={focus} />
+        <AssignedTrainingIsland frame={frame} fps={fps} focusProgress={focus} />
+        <WeekIsland frame={frame} fps={fps} focusProgress={focus} />
       </div>
+    </AbsoluteFill>
+  );
+};
+
+const CardFocusCursorLayer = ({frame}: {frame: number}) => {
+  const focus = getCardFocusProgress(frame);
+  const entryProgress = easeInOutCubic((frame - F2_CURSOR_ENTER_START) / 42);
+  const settleProgress = easeOutCubic((frame - (F2_CURSOR_CLICK_FRAME + 8)) / 24);
+  const startPoint = {x: 1638, y: 358};
+  const cardPoint = {x: 1205, y: 576};
+  const settlePoint = {x: 1194, y: 572};
+  const position = cubicPoint(
+    startPoint,
+    {x: 1540, y: 434},
+    {x: 1364, y: 520},
+    cardPoint,
+    entryProgress,
+  );
+  const x = mix(position.x, settlePoint.x, settleProgress * 0.34);
+  const y = mix(position.y, settlePoint.y, settleProgress * 0.34);
+  const cursorIn = fade(frame, F2_CURSOR_ENTER_START - 8, F2_CURSOR_ENTER_START + 8);
+  const cursorOut = 1 - fade(frame, F2_CARD_FOCUS_EXIT_START + 8, F2_CARD_FOCUS_EXIT_END);
+  const opacity = cursorIn * cursorOut * focus;
+  const pointerActive = frame >= F2_CURSOR_CLICK_FRAME - 17;
+  const clickPulse = smoothBump(frame, F2_CURSOR_CLICK_FRAME - 5, F2_CURSOR_CLICK_FRAME + 1, F2_CURSOR_CLICK_FRAME + 4, F2_CURSOR_CLICK_FRAME + 22);
+  const cursorPress = smoothBump(frame, F2_CURSOR_CLICK_FRAME - 2, F2_CURSOR_CLICK_FRAME, F2_CURSOR_CLICK_FRAME + 1, F2_CURSOR_CLICK_FRAME + 8);
+
+  return (
+    <AbsoluteFill style={{zIndex: 46, opacity, pointerEvents: 'none'}}>
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          width: 34 + clickPulse * 116,
+          height: 34 + clickPulse * 116,
+          borderRadius: 999,
+          border: `3px solid rgba(167,139,250,${0.46 * (1 - clickPulse)})`,
+          background: `radial-gradient(circle, rgba(255,255,255,${0.2 * (1 - clickPulse)}), rgba(124,58,237,${0.17 * (1 - clickPulse)}), transparent 72%)`,
+          transform: `translate(-50%, -50%) scale(${0.54 + clickPulse * 0.62})`,
+          filter: `blur(${clickPulse * 0.4}px)`,
+          opacity: clickPulse > 0 ? 1 : 0,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          opacity: pointerActive ? 1 : 0,
+          transform: `translate(-30px, -4px) scale(${1.02 * (1 - cursorPress * 0.08)}) rotate(${cursorPress * -4}deg)`,
+          transformOrigin: '30px 4px',
+          filter: 'drop-shadow(0 18px 24px rgba(27,23,43,0.34)) drop-shadow(0 0 16px rgba(124,58,237,0.24))',
+        }}
+      >
+        <ThemedPointerHand />
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          opacity: pointerActive ? 0 : 1,
+          transform: `translate(-11px, -10px) scale(${2.55 * (1 - cursorPress * 0.06)}) rotate(${cursorPress * -2}deg)`,
+          transformOrigin: '11px 10px',
+          filter: 'drop-shadow(0 12px 18px rgba(27,23,43,0.26))',
+        }}
+      >
+        <ThemedArrowCursor />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+const CardFocusLayer = ({frame}: {frame: number}) => {
+  const focus = getCardFocusProgress(frame);
+  if (focus <= 0) {
+    return null;
+  }
+
+  return (
+    <AbsoluteFill style={{zIndex: 46, pointerEvents: 'none'}}>
+      <CardFocusCursorLayer frame={frame} />
     </AbsoluteFill>
   );
 };
@@ -1498,7 +1727,7 @@ export const F2TrainingMomentum = () => {
 
       {/* ── Section 1: Risk Graph (Hero) ── */}
       <DashboardReveal frame={frame} fps={fps} />
-      <RiskGraphHero frame={frame} fps={fps} />
+      <RiskGraphHero frame={frame} fps={fps} focusProgress={getCardFocusProgress(frame)} />
 
       {/* ── Section 2: Notification Beat (~2.9s–5s) ── */}
       <NotificationBeat frame={frame} fps={fps} />
@@ -1507,7 +1736,7 @@ export const F2TrainingMomentum = () => {
       {/* Implemented above so the graph can fall over the target surface */}
 
       {/* ── Section 4: Card Focus + Cursor ── */}
-      {/* TODO */}
+      <CardFocusLayer frame={frame} />
 
       {/* ── Section 5: Course Overview + Module Wave ── */}
       {/* TODO */}
