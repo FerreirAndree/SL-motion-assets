@@ -1,3 +1,4 @@
+import {Bell} from 'lucide-react';
 import {
   AbsoluteFill,
   interpolate,
@@ -7,7 +8,6 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import type {CSSProperties, ReactNode} from 'react';
 
 // ─── Design Tokens ────────────────────────────────────────────────────────────
 
@@ -42,6 +42,45 @@ const colors = {
 const fontFamily =
   'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
+const NOTIFY_TITLE = 'New Training Assigned';
+/** Capsule geometry — tightened icon↔copy gap; title sized up inside coal shell */
+const NOTIFY_PILL_H = 114;
+const NOTIFY_TITLE_FONT_PX = 38;
+/** ~bell Ø relative to capsule (icon column = NOTIFY_PILL_H). */
+const NOTIFY_BELL_SIZE = Math.round(NOTIFY_PILL_H * 0.418);
+/** Space between bell column and title (keep tight — reads as one lockup). */
+const NOTIFY_GAP_AFTER_ICON = 10;
+const NOTIFY_GAP_END = 32;
+
+const _notifyTitleIntrinsicCache = new Map<number, number>();
+/** Intrinsic title width at `fontPx` (Canvas); fallback scaled from legacy 18px calibration. */
+const notifyTitleIntrinsicWidthPx = (fontPx: number): number => {
+  const cached = _notifyTitleIntrinsicCache.get(fontPx);
+  if (cached !== undefined) {
+    return cached;
+  }
+  if (typeof document !== 'undefined') {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.font = `790 ${fontPx}px ${fontFamily}`;
+      const px = Math.ceil(ctx.measureText(NOTIFY_TITLE).width);
+      _notifyTitleIntrinsicCache.set(fontPx, px);
+      return px;
+    }
+  }
+  /** ~228px @ 18px weight-790 Inter — scale when DOM unavailable */
+  const approx = Math.max(220, Math.ceil(228 * (fontPx / 18)));
+  _notifyTitleIntrinsicCache.set(fontPx, approx);
+  return approx;
+};
+
+/** Pill width when fully open — icon Ø + gutters + intrinsic title span (nothing extra). */
+const notifyPillNaturalWidth_px = (iconDiameter: number) =>
+  iconDiameter +
+  NOTIFY_GAP_AFTER_ICON +
+  notifyTitleIntrinsicWidthPx(NOTIFY_TITLE_FONT_PX) +
+  NOTIFY_GAP_END;
+
 // ─── Animation Utilities ──────────────────────────────────────────────────────
 
 /** Clamp a number to [0, 1]. */
@@ -62,21 +101,6 @@ const easeInOutCubic = (value: number) => {
   const x = clamp01(value);
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 };
-
-/** Hermite smoothstep between two edges. */
-const smoothStep = (edge0: number, edge1: number, value: number) => {
-  const x = clamp01((value - edge0) / (edge1 - edge0));
-  return x * x * (3 - 2 * x);
-};
-
-/** Rise-then-fall bump: smoothStep up, then smoothStep back down. */
-const smoothBump = (
-  value: number,
-  riseStart: number,
-  riseEnd: number,
-  fallStart: number,
-  fallEnd: number,
-) => smoothStep(riseStart, riseEnd, value) * (1 - smoothStep(fallStart, fallEnd, value));
 
 /** Interpolate a count with eased progress. */
 const smoothCount = (frame: number, start: number, end: number, from: number, to: number) => {
@@ -436,6 +460,207 @@ const RiskGraphHero = ({frame, fps}: {frame: number; fps: number}) => {
   );
 };
 
+// ─── Section timing: Notification (~2.9s → ~5s) ─────────────────────────────────
+
+/** Hero settled; capsule fades in icon-only first. */
+const F2_NOTIFY_START = 87;
+/** Bell “ding dong” tilt — overlaps pop-in slightly */
+const F2_NOTIFY_BELL_DING_START = F2_NOTIFY_START + 3;
+/**
+ * Lateral wipe starts N frames after ding — timed to the first outbound swing toward copy,
+ * roughly where angular motion carries the bell toward the widening side.
+ */
+const F2_NOTIFY_RING_SYNC_AFTER_DING = 13;
+/** Full pill width animate — derived so it locks to bell swing choreography */
+const F2_NOTIFY_EXPAND_START = F2_NOTIFY_BELL_DING_START + F2_NOTIFY_RING_SYNC_AFTER_DING;
+
+/** Oversized capsule: coal circle → coal pill; text only after widening begins. */
+const NotificationBeat = ({frame, fps}: {frame: number; fps: number}) => {
+  const pillH = NOTIFY_PILL_H;
+  const minW = pillH;
+  const contentW = notifyPillNaturalWidth_px(pillH);
+
+  const expandFrame = frame - F2_NOTIFY_EXPAND_START;
+
+  /** Width spring (needed early for ding↔wipe coupling). */
+  const expandSpr = spring({
+    frame: Math.max(0, expandFrame),
+    fps,
+    config: {damping: 30, stiffness: 92, mass: 1.38},
+  });
+
+  /** One spring + one scale curve: shell and bell read as a single object (no nested scale fight). */
+  const notifyUnitSpr = spring({
+    frame: Math.max(0, frame - (F2_NOTIFY_START - 4)),
+    fps,
+    config: {damping: 13, stiffness: 186, mass: 0.88},
+  });
+  const notifyUnitGrowthRaw = interpolate(notifyUnitSpr, [0, 1], [0.065, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'extend',
+  });
+  const notifyIntroScale =
+    expandFrame < 0 ? Math.min(1.055, Math.max(0.065, notifyUnitGrowthRaw)) : 1;
+
+  /** Quick opacity ramp paired with bloom (not "fade-first" choreography). */
+  const shellAppear = fade(frame, F2_NOTIFY_START - 4, F2_NOTIFY_START + 4);
+
+  const dingT = frame - F2_NOTIFY_BELL_DING_START;
+  /** Long enough for a natural tail; widen happens mid-choreography (not clipped at expand frame). */
+  const dingAlive = frame >= F2_NOTIFY_BELL_DING_START && dingT >= 0 && dingT < 50;
+  const t = dingT;
+
+  /** Soft strike-in (Hermite ease) avoids a frame-zero twitch. */
+  const atk = clamp01(t / 5);
+  const attackEase = atk * atk * (3 - 2 * atk);
+
+  /** Single dominant decay (~pendulum stroke) + quieter delayed rebound */
+  const env = dingAlive ? Math.exp(-t * 0.034) : 0;
+
+  /** Phase tuned so ~first widen frame lands near an outbound motion toward headline */
+  const wMain = 0.395;
+
+  /** Main ding + softened “dong” after impact (no stacked equal-weight sines). */
+  const dongEnv = dingAlive ? Math.exp(-Math.max(0, t - 6.2) * 0.09) : 0;
+  let bellDingDeg =
+    attackEase *
+    env *
+    (Math.sin(wMain * t - 2.08) * 27 +
+      dongEnv * Math.sin(0.44 * (t - 6.6) + 1.08) * 9.8);
+
+  let bellDingPx =
+    attackEase *
+    env *
+    (Math.sin(wMain * t - 1.94) * 9 +
+      dongEnv * Math.sin(0.44 * (t - 6.4) + 0.92) * 3.8);
+
+  /** As capsule wipes, damping the wobble mimics inertia transferring into lateral motion */
+  const widenSoft =
+    expandFrame < 0 ? 1 : Math.max(0.22, 1 - easeOutCubic(clamp01(expandSpr)) * 0.78);
+
+  bellDingDeg *= widenSoft;
+  bellDingPx *= widenSoft;
+
+  const pillWBeforeCap =
+    expandFrame < 0
+      ? minW
+      : interpolate(expandSpr, [0, 1], [minW, contentW], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'extend',
+        });
+  /** Tiny permissible overshoot so it settles clean, not bouncy */
+  const overshootMax = (contentW - minW) * 0.015;
+  const pillW = Math.max(minW, Math.min(contentW + overshootMax, pillWBeforeCap));
+  const capsuleRadius = pillH / 2;
+
+  const iconCol = pillH;
+  const titleIntrinsicPx = notifyTitleIntrinsicWidthPx(NOTIFY_TITLE_FONT_PX);
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        top: 26,
+        left: 30,
+        zIndex: 25,
+        opacity: shellAppear,
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          height: pillH,
+          width: pillW,
+          borderRadius: capsuleRadius,
+          display: 'flex',
+          alignItems: 'center',
+          flexDirection: 'row',
+          justifyContent: 'flex-start',
+          overflow: 'hidden',
+          transform: `scale(${notifyIntroScale})`,
+          transformOrigin: 'center center',
+          boxSizing: 'border-box',
+          background:
+            'linear-gradient(168deg, #2a2a2a 0%, #1e1e1e 42%, #0d0d0d 72%, #080808 100%)',
+          border: '1px solid rgba(255,255,255,0.082)',
+          boxShadow:
+            'inset 0 2px 0 rgba(255,255,255,0.09), inset 0 -22px 44px rgba(0,0,0,0.56), ' +
+            '0 40px 78px -36px rgba(0,0,0,0.76), 0 0 0 1px rgba(0,0,0,0.55)',
+        }}
+      >
+        {/* Fixed natural width — outer `pillW` clips from the right ⇒ logo-to-text wipe, no text scaling */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            flexShrink: 0,
+            width: contentW,
+            minWidth: contentW,
+            height: pillH,
+          }}
+        >
+          <div
+            style={{
+              flexShrink: 0,
+              width: iconCol,
+              height: pillH,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <div
+              style={{
+                transform: `translateX(${bellDingPx}px) rotate(${bellDingDeg}deg)`,
+                transformOrigin: '50% 12%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Bell
+                size={NOTIFY_BELL_SIZE}
+                strokeWidth={2}
+                color="rgba(245,245,245,0.94)"
+                style={{filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.52))', opacity: 0.98}}
+              />
+            </div>
+          </div>
+
+          <div style={{flexShrink: 0, width: NOTIFY_GAP_AFTER_ICON}} />
+
+          <div
+            style={{
+              flexShrink: 0,
+              width: titleIntrinsicPx,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              height: pillH,
+            }}
+          >
+            <span
+              style={{
+                fontSize: NOTIFY_TITLE_FONT_PX,
+                fontWeight: 790,
+                color: '#f5f5f5',
+                letterSpacing: '-0.035em',
+                lineHeight: 1,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {NOTIFY_TITLE}
+            </span>
+          </div>
+
+          <div style={{flexShrink: 0, width: NOTIFY_GAP_END}} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // ─── Main Composition ─────────────────────────────────────────────────────────
 
 export const F2TrainingMomentum = () => {
@@ -470,8 +695,8 @@ export const F2TrainingMomentum = () => {
       {/* ── Section 1: Risk Graph (Hero) ── */}
       <RiskGraphHero frame={frame} fps={fps} />
 
-      {/* ── Section 2: Notification Beat ── */}
-      {/* TODO */}
+      {/* ── Section 2: Notification Beat (~2.9s–5s) ── */}
+      <NotificationBeat frame={frame} fps={fps} />
 
       {/* ── Section 3: Dashboard Reveal ── */}
       {/* TODO */}
