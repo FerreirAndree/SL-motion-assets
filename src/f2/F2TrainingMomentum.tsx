@@ -228,6 +228,13 @@ const F2_MODULE_FILL_DURATION = 48;
 const F2_CERTIFICATE_MORPH_START = 646;
 const F2_CERTIFICATE_REVEAL_START = 670;
 const F2_CERTIFICATE_STAMP_FRAME = 730;
+const F2_RESOLUTION_START = 760;
+const F2_RESOLUTION_DOCK_START = 770;
+const F2_RESOLUTION_DOCK_END = 850;
+const F2_RESOLUTION_FLATTEN_START = 778;
+const F2_RESOLUTION_FLATTEN_END = 872;
+const F2_RESOLUTION_RISK_DROP_START = 808;
+const F2_RESOLUTION_RISK_DROP_END = 884;
 
 const dashboardGraphRect = {
   left: 48,
@@ -242,15 +249,20 @@ const getDashboardCamera = (frame: number, _fps: number) => {
       (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
   );
   const cameraTravel = smootherStep01(cameraRaw);
+  const resolutionFlatten = smootherStep01(
+    (frame - F2_RESOLUTION_FLATTEN_START) /
+      (F2_RESOLUTION_FLATTEN_END - F2_RESOLUTION_FLATTEN_START),
+  );
+  const cameraProgress = mix(cameraTravel, 0, resolutionFlatten);
 
   return {
-    progress: cameraTravel,
+    progress: cameraProgress,
     transform: [
-      `translate3d(${mix(0, 34, cameraTravel)}px, ${mix(0, 20, cameraTravel)}px, 0)`,
-      `rotateX(${mix(0, 11.6, cameraTravel)}deg)`,
-      `rotateY(${mix(0, 9.4, cameraTravel)}deg)`,
-      `rotateZ(${mix(0, -1.45, cameraTravel)}deg)`,
-      `scale(${mix(1, 0.948, cameraTravel)})`,
+      `translate3d(${mix(0, 34, cameraProgress)}px, ${mix(0, 20, cameraProgress)}px, 0)`,
+      `rotateX(${mix(0, 11.6, cameraProgress)}deg)`,
+      `rotateY(${mix(0, 9.4, cameraProgress)}deg)`,
+      `rotateZ(${mix(0, -1.45, cameraProgress)}deg)`,
+      `scale(${mix(1, 0.948, cameraProgress)})`,
     ].join(' '),
   };
 };
@@ -337,6 +349,28 @@ const RiskGraphHero = ({
   const trendValue = smoothCount(frame, 58, 76, 0, 12);
   const dotIn = fade(frame, 72, 84);
   const pulse = Math.sin(frame * 0.18) * 0.5 + 0.5;
+  const riskDrop = smootherStep01(
+    (frame - F2_RESOLUTION_RISK_DROP_START) /
+      (F2_RESOLUTION_RISK_DROP_END - F2_RESOLUTION_RISK_DROP_START),
+  );
+  const riskDropPulse = smoothBump(
+    frame,
+    F2_RESOLUTION_RISK_DROP_START + 24,
+    F2_RESOLUTION_RISK_DROP_START + 48,
+    F2_RESOLUTION_RISK_DROP_START + 70,
+    F2_RESOLUTION_RISK_DROP_START + 104,
+  );
+  const riskContentShift = 142 * riskDrop;
+  const newRiskPointY = mix(80, 166, riskDrop);
+  const riskEndpointX = 1210 + riskContentShift;
+  const riskEndpointY = riskDrop > 0.001 ? newRiskPointY : riskEndPoint.y;
+  const newRiskControlY1 = mix(80, newRiskPointY, 0.24);
+  const newRiskControlY2 = mix(80, newRiskPointY, 0.82);
+  const riskDropSegmentPath = `C ${1210 + riskContentShift * 0.34} ${newRiskControlY1} ${1210 + riskContentShift * 0.72} ${newRiskControlY2} ${riskEndpointX} ${riskEndpointY}`;
+  const graphRiskPath = riskDrop > 0.001 ? `${riskLinePath} ${riskDropSegmentPath}` : riskLinePath;
+  const graphRiskAreaPath = `${graphRiskPath} L ${riskEndpointX} 440 L 70 440 Z`;
+  const resolvedRiskValue = smoothCount(frame, F2_RESOLUTION_RISK_DROP_START, F2_RESOLUTION_RISK_DROP_END, percentValue, 42);
+  const resolvedRiskDelta = smoothCount(frame, F2_RESOLUTION_RISK_DROP_START + 8, F2_RESOLUTION_RISK_DROP_END - 8, 0, 16);
 
   const introScale = spring({frame, fps, config: {damping: 22, stiffness: 60, mass: 1}});
   const graphScale = 0.92 + introScale * 0.08;
@@ -386,7 +420,8 @@ const RiskGraphHero = ({
   const graphVisibleDepth = cardDepth * graphDepthReveal;
   const graphShellRadius = mix(28, 24, dropTravel);
 
-  const revealX = 70 + lineProgress * 1140;
+  const revealX = 70 + lineProgress * (1140 + riskContentShift);
+  const riskStrokeEndColor = riskDrop > 0.5 ? colors.green : colors.amber;
 
   return (
     <div
@@ -488,11 +523,11 @@ const RiskGraphHero = ({
             {/* Risk number + trend as inline sentence */}
             <div style={{display: 'flex', alignItems: 'flex-start', gap: 7}}>
               <span style={{fontSize: 58, fontWeight: 800, color: colors.text, letterSpacing: -2, lineHeight: 0.88}}>
-                {percentValue}
+                {resolvedRiskValue}
               </span>
               <span
                 style={{
-                  opacity: trendIn,
+                  opacity: Math.max(trendIn * (1 - riskDrop), riskDrop),
                   transform: `translateX(${mix(-6, 0, trendIn)}px)`,
                   display: 'flex',
                   alignItems: 'baseline',
@@ -500,10 +535,13 @@ const RiskGraphHero = ({
                   marginTop: 1,
                 }}
               >
-                <span style={{fontSize: 22, fontWeight: 600, color: colors.amber, letterSpacing: -0.4, lineHeight: 1}}>
+                <span style={{fontSize: 22, fontWeight: 600, color: riskDrop > 0.12 ? colors.green : colors.amber, letterSpacing: -0.4, lineHeight: 1}}>
+                  {riskDrop > 0.12 ? `-${resolvedRiskDelta}` : `+${trendValue}`}
+                </span>
+                <span style={{display: 'none'}}>
                   ↑{trendValue}
                 </span>
-                <span style={{fontSize: 17, fontWeight: 600, color: colors.amber}}>
+                <span style={{fontSize: 17, fontWeight: 600, color: colors.amber, opacity: 1 - riskDrop}}>
                   this quarter
                 </span>
               </span>
@@ -547,7 +585,7 @@ const RiskGraphHero = ({
               <linearGradient id="f2-risk-stroke" x1="0" x2="1" y1="0" y2="0">
                 <stop offset="0" stopColor={colors.primarySoft} />
                 <stop offset="0.6" stopColor={colors.primary} />
-                <stop offset="1" stopColor={colors.amber} />
+                <stop offset="1" stopColor={riskStrokeEndColor} />
               </linearGradient>
               <linearGradient id="f2-risk-area" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0" stopColor="rgba(124,58,237,0.22)" />
@@ -592,57 +630,59 @@ const RiskGraphHero = ({
             </g>
 
             {/* Area fill */}
-            <path d={riskAreaPath} fill="url(#f2-risk-area)" clipPath="url(#f2-reveal)" opacity={cardIn * 0.8} />
+            <g transform={`translate(${-riskContentShift} 0)`}>
+              <path d={graphRiskAreaPath} fill="url(#f2-risk-area)" clipPath="url(#f2-reveal)" opacity={cardIn * 0.8} />
 
-            {/* Glow trail */}
-            <path
-              d={riskLinePath}
-              pathLength="1"
-              stroke="rgba(124,58,237,0.18)"
-              strokeWidth="26"
-              fill="none"
-              strokeLinecap="round"
-              strokeDasharray="1"
-              strokeDashoffset={1 - lineProgress}
-              filter="url(#f2-glow)"
-              opacity={0.65}
-            />
-
-            {/* Main risk line */}
-            <path
-              d={riskLinePath}
-              pathLength="1"
-              stroke="url(#f2-risk-stroke)"
-              strokeWidth="5"
-              fill="none"
-              strokeLinecap="round"
-              strokeDasharray="1"
-              strokeDashoffset={1 - lineProgress}
-            />
-
-            {/* Data point dots */}
-            {riskMonths.map((m) => {
-              const monthFrac = (m.x - 70) / 1140;
-              const visible = lineProgress >= monthFrac ? 1 : 0;
-              const y = riskDotY[m.label] ?? 300;
-              return (
-                <circle key={m.label} cx={m.x} cy={y} r="3.5" fill={colors.primarySoft} opacity={visible * cardIn} />
-              );
-            })}
-
-            {/* Pulsing end dot */}
-            <g opacity={dotIn}>
-              <circle
-                cx={riskEndPoint.x}
-                cy={riskEndPoint.y}
-                r={10 + pulse * 14}
+              {/* Glow trail */}
+              <path
+                d={graphRiskPath}
+                pathLength="1"
+                stroke="rgba(124,58,237,0.18)"
+                strokeWidth="26"
                 fill="none"
-                stroke={colors.amber}
-                strokeWidth="2"
-                opacity={0.3 * (1 - pulse * 0.6)}
+                strokeLinecap="round"
+                strokeDasharray="1"
+                strokeDashoffset={1 - lineProgress}
+                filter="url(#f2-glow)"
+                opacity={0.65}
               />
-              <circle cx={riskEndPoint.x} cy={riskEndPoint.y} r="6" fill={colors.amber} />
-              <circle cx={riskEndPoint.x} cy={riskEndPoint.y} r="11" fill="none" stroke={colors.amber} strokeWidth="2" opacity="0.5" />
+
+              {/* Main risk line */}
+              <path
+                d={graphRiskPath}
+                pathLength="1"
+                stroke="url(#f2-risk-stroke)"
+                strokeWidth="5"
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray="1"
+                strokeDashoffset={1 - lineProgress}
+              />
+
+              {/* Data point dots */}
+              {riskMonths.map((m) => {
+                const monthFrac = (m.x - 70) / 1140;
+                const visible = lineProgress >= monthFrac ? 1 : 0;
+                const y = riskDotY[m.label] ?? 300;
+                return (
+                  <circle key={m.label} cx={m.x} cy={y} r="3.5" fill={colors.primarySoft} opacity={visible * cardIn} />
+                );
+              })}
+
+              {/* Pulsing end dot */}
+              <g opacity={dotIn}>
+                <circle
+                  cx={riskEndpointX}
+                  cy={riskEndpointY}
+                  r={10 + (pulse + riskDropPulse) * 10}
+                  fill="none"
+                  stroke={riskStrokeEndColor}
+                  strokeWidth="2"
+                  opacity={0.3 * (1 - pulse * 0.6)}
+                />
+                <circle cx={riskEndpointX} cy={riskEndpointY} r="6" fill={riskStrokeEndColor} />
+                <circle cx={riskEndpointX} cy={riskEndpointY} r="11" fill="none" stroke={riskStrokeEndColor} strokeWidth="2" opacity="0.5" />
+              </g>
             </g>
           </svg>
         </div>
@@ -672,11 +712,11 @@ const RiskGraphHero = ({
             <div>
               <div style={{display: 'flex', alignItems: 'flex-start', gap: 7}}>
                 <span style={{fontSize: 58, fontWeight: 800, color: colors.lightText, letterSpacing: -2, lineHeight: 0.88}}>
-                  {percentValue}
+                  {resolvedRiskValue}
                 </span>
                 <span
                   style={{
-                    opacity: trendIn,
+                    opacity: Math.max(trendIn * (1 - riskDrop), riskDrop),
                     transform: `translateX(${mix(-6, 0, trendIn)}px)`,
                     display: 'flex',
                     alignItems: 'baseline',
@@ -684,10 +724,13 @@ const RiskGraphHero = ({
                     marginTop: 1,
                   }}
                 >
-                  <span style={{fontSize: 22, fontWeight: 600, color: colors.amber, letterSpacing: -0.4, lineHeight: 1}}>
+                  <span style={{fontSize: 22, fontWeight: 600, color: riskDrop > 0.12 ? colors.green : colors.amber, letterSpacing: -0.4, lineHeight: 1}}>
+                    {riskDrop > 0.12 ? `-${resolvedRiskDelta}` : `+${trendValue}`}
+                  </span>
+                  <span style={{display: 'none'}}>
                     ↑{trendValue}
                   </span>
-                  <span style={{fontSize: 17, fontWeight: 600, color: colors.amber}}>
+                  <span style={{fontSize: 17, fontWeight: 600, color: colors.amber, opacity: 1 - riskDrop}}>
                     this quarter
                   </span>
                 </span>
@@ -730,7 +773,7 @@ const RiskGraphHero = ({
                 <linearGradient id="f2-risk-light-stroke" x1="0" x2="1" y1="0" y2="0">
                   <stop offset="0" stopColor={colors.primarySoft} />
                   <stop offset="0.68" stopColor={colors.primary} />
-                  <stop offset="1" stopColor={colors.amber} />
+                  <stop offset="1" stopColor={riskStrokeEndColor} />
                 </linearGradient>
                 <linearGradient id="f2-risk-light-area" x1="0" x2="0" y1="0" y2="1">
                   <stop offset="0" stopColor="rgba(124,58,237,0.18)" />
@@ -764,52 +807,54 @@ const RiskGraphHero = ({
                 ))}
               </g>
 
-              <path d={riskAreaPath} fill="url(#f2-risk-light-area)" clipPath="url(#f2-light-reveal)" opacity={cardIn * 0.9} />
+              <g transform={`translate(${-riskContentShift} 0)`}>
+                <path d={graphRiskAreaPath} fill="url(#f2-risk-light-area)" clipPath="url(#f2-light-reveal)" opacity={cardIn * 0.9} />
 
-              <path
-                d={riskLinePath}
-                pathLength="1"
-                stroke="rgba(124,58,237,0.16)"
-                strokeWidth="22"
-                fill="none"
-                strokeLinecap="round"
-                strokeDasharray="1"
-                strokeDashoffset={1 - lineProgress}
-                opacity={0.4}
-              />
-
-              <path
-                d={riskLinePath}
-                pathLength="1"
-                stroke="url(#f2-risk-light-stroke)"
-                strokeWidth="5"
-                fill="none"
-                strokeLinecap="round"
-                strokeDasharray="1"
-                strokeDashoffset={1 - lineProgress}
-              />
-
-              {riskMonths.map((m) => {
-                const monthFrac = (m.x - 70) / 1140;
-                const visible = lineProgress >= monthFrac ? 1 : 0;
-                const y = riskDotY[m.label] ?? 300;
-                return (
-                  <circle key={m.label} cx={m.x} cy={y} r="3.5" fill={colors.primary} opacity={visible * cardIn} />
-                );
-              })}
-
-              <g opacity={dotIn}>
-                <circle
-                  cx={riskEndPoint.x}
-                  cy={riskEndPoint.y}
-                  r={10 + pulse * 14}
+                <path
+                  d={graphRiskPath}
+                  pathLength="1"
+                  stroke="rgba(124,58,237,0.16)"
+                  strokeWidth="22"
                   fill="none"
-                  stroke={colors.amber}
-                  strokeWidth="2"
-                  opacity={0.3 * (1 - pulse * 0.6)}
+                  strokeLinecap="round"
+                  strokeDasharray="1"
+                  strokeDashoffset={1 - lineProgress}
+                  opacity={0.4}
                 />
-                <circle cx={riskEndPoint.x} cy={riskEndPoint.y} r="6" fill={colors.amber} />
-                <circle cx={riskEndPoint.x} cy={riskEndPoint.y} r="11" fill="none" stroke={colors.amber} strokeWidth="2" opacity="0.5" />
+
+                <path
+                  d={graphRiskPath}
+                  pathLength="1"
+                  stroke="url(#f2-risk-light-stroke)"
+                  strokeWidth="5"
+                  fill="none"
+                  strokeLinecap="round"
+                  strokeDasharray="1"
+                  strokeDashoffset={1 - lineProgress}
+                />
+
+                {riskMonths.map((m) => {
+                  const monthFrac = (m.x - 70) / 1140;
+                  const visible = lineProgress >= monthFrac ? 1 : 0;
+                  const y = riskDotY[m.label] ?? 300;
+                  return (
+                    <circle key={m.label} cx={m.x} cy={y} r="3.5" fill={colors.primary} opacity={visible * cardIn} />
+                  );
+                })}
+
+                <g opacity={dotIn}>
+                  <circle
+                    cx={riskEndpointX}
+                    cy={riskEndpointY}
+                    r={10 + (pulse + riskDropPulse) * 10}
+                    fill="none"
+                    stroke={riskStrokeEndColor}
+                    strokeWidth="2"
+                    opacity={0.3 * (1 - pulse * 0.6)}
+                  />
+                  <circle cx={riskEndpointX} cy={riskEndpointY} r="6" fill={riskStrokeEndColor} />
+                  <circle cx={riskEndpointX} cy={riskEndpointY} r="11" fill="none" stroke={riskStrokeEndColor} strokeWidth="2" opacity="0.5" />
+                </g>
               </g>
             </svg>
           </div>
@@ -1075,10 +1120,15 @@ const DashboardIsland = ({
   const rotateX = mix(5.2, 0, enter) + settle * 0.32;
   const y = (1 - enter) * 22 + settle * 3;
   const z = (1 - enter) * -54 + focusLift * 96;
-  const depthReveal = smootherStep01(
+  const cameraDepth = smootherStep01(
     (frame - F2_DASHBOARD_CAMERA_START) /
       (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
   );
+  const resolutionFlatten = smootherStep01(
+    (frame - F2_RESOLUTION_FLATTEN_START) /
+      (F2_RESOLUTION_FLATTEN_END - F2_RESOLUTION_FLATTEN_START),
+  );
+  const depthReveal = cameraDepth * (1 - resolutionFlatten);
   const visibleDepth = cardDepth * depthReveal;
   const wallOpacity = depthReveal;
   const groundShadowA = mix(0.26, 0.42, depthReveal);
@@ -1266,6 +1316,81 @@ const getBackgroundIslandFocus = (focusProgress: number) => ({
   focusOpacity: 1 - focusProgress * 0.52,
 });
 
+const CertificateRow = ({
+  progress,
+  compact = false,
+}: {
+  progress: number;
+  compact?: boolean;
+}) => (
+  <div
+    style={{
+      height: compact ? 62 : 64,
+      borderRadius: 16,
+      border: `1px solid rgba(124,58,237,${0.12 + progress * 0.16})`,
+      background:
+        'linear-gradient(180deg, #ffffff, #fcfbfe), radial-gradient(ellipse 80% 90% at 8% 24%, rgba(124,58,237,0.08), transparent 58%)',
+      display: 'grid',
+      gridTemplateColumns: compact ? '38px 1fr auto' : '42px 1fr auto',
+      alignItems: 'center',
+      gap: compact ? 12 : 14,
+      padding: compact ? '0 15px' : '0 18px',
+      boxShadow: [
+        '0 1px 0 rgba(255,255,255,0.88) inset',
+        `0 ${10 + progress * 8}px ${22 + progress * 18}px rgba(15,23,42,${0.035 + progress * 0.035})`,
+        `0 0 ${progress * 24}px rgba(124,58,237,${progress * 0.14})`,
+      ].join(', '),
+    }}
+  >
+    <div
+      style={{
+        width: compact ? 38 : 42,
+        height: compact ? 38 : 42,
+        borderRadius: 13,
+        display: 'grid',
+        placeItems: 'center',
+        background: 'linear-gradient(145deg, #8b5cf6, #6d28d9)',
+        color: '#ffffff',
+        boxShadow: '0 10px 20px rgba(124,58,237,0.18), inset 0 1px 0 rgba(255,255,255,0.32)',
+      }}
+    >
+      <Award size={compact ? 20 : 22} strokeWidth={2.5} />
+    </div>
+    <div style={{minWidth: 0}}>
+      <div
+        style={{
+          fontSize: compact ? 15 : 16,
+          fontWeight: 810,
+          lineHeight: 1.08,
+          color: colors.lightText,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
+        Credential Theft Defense
+      </div>
+      <div style={{fontSize: compact ? 11 : 12, color: colors.lightMuted, marginTop: 5, fontWeight: 650}}>
+        Completed
+      </div>
+    </div>
+    <span
+      style={{
+        fontSize: 11,
+        fontWeight: 760,
+        color: colors.green,
+        padding: '7px 11px',
+        borderRadius: 999,
+        background: 'rgba(52,211,153,0.1)',
+        border: '1px solid rgba(52,211,153,0.2)',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      Earned
+    </span>
+  </div>
+);
+
 const CertificateIsland = ({
   frame,
   fps,
@@ -1274,52 +1399,77 @@ const CertificateIsland = ({
   frame: number;
   fps: number;
   focusProgress?: number;
-}) => (
-  <DashboardIsland
-    frame={frame}
-    fps={fps}
-    start={F2_ISLAND_REVEAL_START}
-    style={{left: 48, top: 100, width: 690, height: 214}}
-    {...getBackgroundIslandFocus(focusProgress)}
-  >
-    <div style={{padding: '32px 32px 26px'}}>
-      <IslandHeader icon={<Award size={24} strokeWidth={2.4} />} title="Your Certificates" subtitle="1 earned certificate" />
-      <div
-        style={{
-          marginTop: 24,
-          height: 62,
-          borderRadius: 16,
-          border: '1px solid rgba(231,229,239,0.95)',
-          background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '0 22px',
-          boxShadow:
-            '0 1px 0 rgba(255,255,255,0.88) inset, 0 12px 26px rgba(15,23,42,0.042), 0 4px 10px rgba(15,23,42,0.035)',
-        }}
-      >
-        <span style={{fontSize: 14, fontWeight: 720}}>Phishing Awareness Essentials</span>
-        <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
-          <span
+}) => {
+  const expand = smootherStep01((frame - (F2_RESOLUTION_DOCK_START + 18)) / 70);
+  const rowIn = smootherStep01((frame - (F2_RESOLUTION_DOCK_END - 18)) / 34);
+  const settle = smoothBump(
+    frame,
+    F2_RESOLUTION_DOCK_END - 12,
+    F2_RESOLUTION_DOCK_END + 4,
+    F2_RESOLUTION_DOCK_END + 14,
+    F2_RESOLUTION_DOCK_END + 36,
+  );
+
+  return (
+    <DashboardIsland
+      frame={frame}
+      fps={fps}
+      start={F2_ISLAND_REVEAL_START}
+      style={{left: mix(48, 48, expand), top: mix(100, 92, expand), width: 690, height: mix(214, 286, expand) + settle * 5}}
+      {...getBackgroundIslandFocus(focusProgress)}
+    >
+      <div style={{padding: '32px 32px 26px'}}>
+        <IslandHeader
+          icon={<Award size={24} strokeWidth={2.4} />}
+          title="Your Certificates"
+          subtitle={`${smoothCount(frame, F2_RESOLUTION_DOCK_START + 28, F2_RESOLUTION_DOCK_END - 6, 1, 2)} earned certificates`}
+        />
+        <div style={{display: 'grid', gap: 12, marginTop: 24}}>
+          <div
             style={{
-              fontSize: 12,
-              fontWeight: 760,
-              color: colors.primary,
-              padding: '8px 12px',
-              borderRadius: 999,
-              background: 'rgba(124,58,237,0.08)',
-              border: '1px solid rgba(124,58,237,0.16)',
+              height: 62,
+              borderRadius: 16,
+              border: '1px solid rgba(231,229,239,0.95)',
+              background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 22px',
+              boxShadow:
+                '0 1px 0 rgba(255,255,255,0.88) inset, 0 12px 26px rgba(15,23,42,0.042), 0 4px 10px rgba(15,23,42,0.035)',
             }}
           >
-            Until 28/03/2027
-          </span>
-          <ExternalLink size={15} color="#a1a1aa" />
+            <span style={{fontSize: 14, fontWeight: 720}}>Phishing Awareness Essentials</span>
+            <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 760,
+                  color: colors.primary,
+                  padding: '8px 12px',
+                  borderRadius: 999,
+                  background: 'rgba(124,58,237,0.08)',
+                  border: '1px solid rgba(124,58,237,0.16)',
+                }}
+              >
+                Until 28/03/2027
+              </span>
+              <ExternalLink size={15} color="#a1a1aa" />
+            </div>
+          </div>
+          <div
+            style={{
+              opacity: rowIn,
+              transform: `translateY(${(1 - rowIn) * 10 + settle * 2}px)`,
+            }}
+          >
+            <CertificateRow progress={rowIn} />
+          </div>
         </div>
       </div>
-    </div>
-  </DashboardIsland>
-);
+    </DashboardIsland>
+  );
+};
 
 const CampaignIsland = ({
   frame,
@@ -1408,6 +1558,14 @@ const AssignedTrainingIsland = ({
   );
   const rimSweep = smoothBump(frame, F2_CARD_FOCUS_START + 20, F2_CARD_FOCUS_START + 48, F2_CARD_FOCUS_START + 76, F2_CARD_FOCUS_START + 104);
   const clickReady = smoothBump(frame, F2_CURSOR_CLICK_FRAME - 24, F2_CURSOR_CLICK_FRAME - 6, F2_CURSOR_CLICK_FRAME + 10, F2_CURSOR_CLICK_FRAME + 30);
+  const resolved = smootherStep01((frame - (F2_RESOLUTION_DOCK_START + 28)) / 78);
+  const resolvedPulse = smoothBump(
+    frame,
+    F2_RESOLUTION_DOCK_END - 10,
+    F2_RESOLUTION_DOCK_END + 4,
+    F2_RESOLUTION_DOCK_END + 16,
+    F2_RESOLUTION_DOCK_END + 42,
+  );
   return (
     <DashboardIsland
       frame={frame}
@@ -1488,7 +1646,8 @@ const AssignedTrainingIsland = ({
           color: '#ffffff',
           fontSize: 14,
           fontWeight: 860,
-          transform: `scale(${1 + clickReady * 0.08})`,
+          opacity: 1 - resolved,
+          transform: `scale(${(1 + clickReady * 0.08) * (1 - resolved * 0.18)})`,
         }}
       >
         1
@@ -1502,14 +1661,15 @@ const AssignedTrainingIsland = ({
             borderRadius: 16,
             border: '1px solid rgba(231,229,239,0.95)',
             background:
-              'linear-gradient(180deg, #ffffff 0%, #fcfbfe 100%), radial-gradient(ellipse 80% 90% at 12% 20%, rgba(255,255,255,1), rgba(252,251,254,0.6) 55%)',
+              'linear-gradient(180deg, #ffffff 0%, #fcfbfe 100%), radial-gradient(ellipse 80% 90% at 12% 20%, rgba(52,211,153,0.08), rgba(252,251,254,0.6) 55%)',
             boxShadow:
-              `0 1px 0 rgba(255,255,255,0.85) inset, 0 ${10 + focusProgress * 8}px ${24 + focusProgress * 18}px rgba(15,23,42,${0.045 + focusProgress * 0.035}), 0 3px 8px rgba(15,23,42,0.04), 0 0 0 1px rgba(124,58,237,${0.04 + focusProgress * 0.16})`,
+              `0 1px 0 rgba(255,255,255,0.85) inset, 0 ${10 + focusProgress * 8}px ${24 + focusProgress * 18}px rgba(15,23,42,${0.045 + focusProgress * 0.035}), 0 3px 8px rgba(15,23,42,0.04), 0 0 ${resolved * 28}px rgba(52,211,153,${resolved * 0.12}), 0 0 0 1px rgba(124,58,237,${0.04 + focusProgress * 0.16})`,
             padding: '0 16px',
             display: 'grid',
             gridTemplateColumns: '38px 1fr auto',
             gap: 12,
             alignItems: 'center',
+            transform: `scale(${1 + resolvedPulse * 0.01})`,
           }}
         >
           <div
@@ -1519,33 +1679,73 @@ const AssignedTrainingIsland = ({
               borderRadius: 13,
               display: 'grid',
               placeItems: 'center',
-              background: 'linear-gradient(135deg, rgba(124,58,237,0.14), rgba(167,139,250,0.09))',
-              color: colors.primary,
-              border: '1px solid rgba(124,58,237,0.13)',
+              background:
+                resolved > 0.5
+                  ? 'linear-gradient(135deg, rgba(52,211,153,0.18), rgba(124,58,237,0.08))'
+                  : 'linear-gradient(135deg, rgba(124,58,237,0.14), rgba(167,139,250,0.09))',
+              color: resolved > 0.5 ? colors.green : colors.primary,
+              border: `1px solid ${resolved > 0.5 ? 'rgba(52,211,153,0.18)' : 'rgba(124,58,237,0.13)'}`,
             }}
           >
-            <div
-              style={{
-                width: 23,
-                height: 23,
-                background: colors.primary,
-                maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
-                WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
-                maskRepeat: 'no-repeat',
-                WebkitMaskRepeat: 'no-repeat',
-                maskPosition: 'center',
-                WebkitMaskPosition: 'center',
-                maskSize: 'contain',
-                WebkitMaskSize: 'contain',
-              }}
-            />
+            <div style={{position: 'relative', width: 24, height: 24}}>
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: 1 - resolved,
+                  background: colors.primary,
+                  maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+                  WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+                  maskRepeat: 'no-repeat',
+                  WebkitMaskRepeat: 'no-repeat',
+                  maskPosition: 'center',
+                  WebkitMaskPosition: 'center',
+                  maskSize: 'contain',
+                  WebkitMaskSize: 'contain',
+                }}
+              />
+              <CheckCircle2
+                size={24}
+                strokeWidth={2.7}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: resolved,
+                  transform: `scale(${0.82 + resolved * 0.18 + resolvedPulse * 0.08})`,
+                }}
+              />
+            </div>
           </div>
           <div>
             <div style={{fontSize: 17, fontWeight: 810, lineHeight: 1.18, color: colors.lightText}}>
               Credential Theft Defense
             </div>
-            <div style={{fontSize: 12, color: colors.lightMuted, marginTop: 5, fontWeight: 620}}>
-              Recommended after recent risk increase
+            <div style={{position: 'relative', height: 17, marginTop: 5, fontSize: 12, fontWeight: 620}}>
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  color: colors.lightMuted,
+                  opacity: 1 - resolved,
+                  transform: `translateY(${-resolved * 5}px)`,
+                }}
+              >
+                Recommended after recent risk increase
+              </span>
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  color: colors.green,
+                  fontWeight: 720,
+                  opacity: resolved,
+                  transform: `translateY(${(1 - resolved) * 5}px)`,
+                }}
+              >
+                Completed
+              </span>
             </div>
           </div>
           <span style={{fontSize: 11, color: colors.lightMuted, fontWeight: 740, whiteSpace: 'nowrap'}}>
@@ -1568,7 +1768,8 @@ const AssignedTrainingIsland = ({
             border: '1px solid rgba(255,255,255,0.14)',
             boxShadow:
               `0 1px 0 rgba(255,255,255,0.22) inset, 0 ${10 + clickReady * 7}px ${22 + clickReady * 18}px rgba(124,58,237,${0.26 + clickReady * 0.18}), 0 3px 10px rgba(76,29,149,0.18)`,
-            transform: `translateY(${-clickReady * 1.5}px) scale(${1 + clickReady * 0.025})`,
+            opacity: 1 - resolved,
+            transform: `translateY(${-clickReady * 1.5 + resolved * 6}px) scale(${(1 + clickReady * 0.025) * (1 - resolved * 0.04)})`,
           }}
         >
           Start course <ChevronRight size={14} />
@@ -2225,11 +2426,24 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
   const courseTop = mix(origin.top, target.top, openProgress) - finalLift * 6;
   const courseWidth = mix(origin.width, target.width, openProgress);
   const courseHeight = mix(origin.height, target.height, openProgress);
-  const left = mix(courseLeft, certificateTarget.left, certificateMorph);
-  const top = mix(courseTop, certificateTarget.top, certificateMorph);
-  const width = mix(courseWidth, certificateTarget.width, certificateMorph);
-  const height = mix(courseHeight, certificateTarget.height, certificateMorph);
-  const radius = mix(mix(24, 34, openProgress), 34, certificateMorph);
+  const certificateLeft = mix(courseLeft, certificateTarget.left, certificateMorph);
+  const certificateTop = mix(courseTop, certificateTarget.top, certificateMorph);
+  const certificateWidth = mix(courseWidth, certificateTarget.width, certificateMorph);
+  const certificateHeight = mix(courseHeight, certificateTarget.height, certificateMorph);
+  const dockTarget = {left: 80, top: 270, width: 626, height: 64};
+  const dockProgress = smootherStep01(
+    (frame - F2_RESOLUTION_DOCK_START) /
+      (F2_RESOLUTION_DOCK_END - F2_RESOLUTION_DOCK_START),
+  );
+  const dockRowIn = smootherStep01((dockProgress - 0.56) / 0.44);
+  const handoffOut = smootherStep01((frame - (F2_RESOLUTION_DOCK_END + 8)) / 28);
+  const resolutionBackdropOut = smootherStep01((frame - F2_RESOLUTION_START) / 24);
+  const left = mix(certificateLeft, dockTarget.left, dockProgress);
+  const top = mix(certificateTop, dockTarget.top, dockProgress);
+  const width = mix(certificateWidth, dockTarget.width, dockProgress);
+  const height = mix(certificateHeight, dockTarget.height, dockProgress);
+  const radius = mix(mix(mix(24, 34, openProgress), 34, certificateMorph), 16, dockProgress);
+  const certificateDetailOpacity = 1 - smootherStep01((dockProgress - 0.2) / 0.48);
   const revealStart = F2_COURSE_OPEN_END - 1;
   const headerIn = smootherStep01((frame - revealStart) / 14);
   const sidePanelIn = smootherStep01((frame - (revealStart + 8)) / 18);
@@ -2238,14 +2452,14 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
   const quizCardIn = smootherStep01((frame - (revealStart + 34)) / 20);
 
   return (
-    <AbsoluteFill style={{zIndex: 44, pointerEvents: 'none', opacity: appear}}>
+    <AbsoluteFill style={{zIndex: 44, pointerEvents: 'none', opacity: appear * (1 - handoffOut)}}>
       <div
         style={{
           position: 'absolute',
           inset: 0,
           background:
             'linear-gradient(180deg, rgba(7,6,11,0.16), rgba(7,6,11,0.32)), radial-gradient(circle at 52% 52%, transparent 16%, rgba(7,6,11,0.26) 72%)',
-          opacity: openProgress,
+          opacity: openProgress * (1 - resolutionBackdropOut),
         }}
       />
       <div
@@ -2254,7 +2468,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
           inset: 0,
           background:
             'radial-gradient(circle at 72% 50%, rgba(124,58,237,0.22), transparent 28%), radial-gradient(circle at 47% 62%, rgba(167,139,250,0.12), transparent 26%)',
-          opacity: openProgress * 0.88,
+          opacity: openProgress * 0.88 * (1 - resolutionBackdropOut),
         }}
       />
       <div
@@ -2267,7 +2481,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
           borderRadius: '50%',
           background: 'rgba(0,0,0,0.48)',
           filter: 'blur(32px)',
-          opacity: openProgress * 0.58,
+          opacity: openProgress * 0.58 * (1 - handoffOut),
           transform: `scaleX(${0.82 + openProgress * 0.18})`,
         }}
       />
@@ -2582,8 +2796,661 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             pointerEvents: 'none',
           }}
         />
-        <CertificateSlabContent frame={frame} fps={fps} progress={certificateMorph} />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: certificateDetailOpacity,
+            filter: `blur(${dockProgress * 2.5}px)`,
+          }}
+        >
+          <CertificateSlabContent frame={frame} fps={fps} progress={certificateMorph} />
+        </div>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: dockRowIn,
+            transform: `scale(${0.985 + dockRowIn * 0.015})`,
+          }}
+        >
+          <CertificateRow progress={dockProgress} compact />
+        </div>
       </div>
+    </AbsoluteFill>
+  );
+};
+
+const getResolutionDashboardTransform = (frame: number) => {
+  const flatten = smootherStep01(
+    (frame - F2_RESOLUTION_FLATTEN_START) /
+      (F2_RESOLUTION_FLATTEN_END - F2_RESOLUTION_FLATTEN_START),
+  );
+  const breathe = smoothBump(
+    frame,
+    F2_RESOLUTION_DOCK_START + 10,
+    F2_RESOLUTION_DOCK_START + 36,
+    F2_RESOLUTION_DOCK_START + 62,
+    F2_RESOLUTION_DOCK_START + 92,
+  );
+
+  return {
+    flatten,
+    transform: [
+      `translate3d(${mix(34, 0, flatten)}px, ${mix(20, 0, flatten) - breathe * 5}px, 0)`,
+      `rotateX(${mix(11.6, 0, flatten)}deg)`,
+      `rotateY(${mix(9.4, 0, flatten)}deg)`,
+      `rotateZ(${mix(-1.45, 0, flatten)}deg)`,
+      `scale(${mix(0.948, 0.972, flatten) + breathe * 0.006})`,
+    ].join(' '),
+  };
+};
+
+const ResolutionCardShell = ({
+  style,
+  children,
+  accent = colors.primary,
+  opacity = 1,
+}: {
+  style: CSSProperties;
+  children: ReactNode;
+  accent?: string;
+  opacity?: number;
+}) => (
+  <div
+    style={{
+      position: 'absolute',
+      borderRadius: 22,
+      color: colors.lightText,
+      overflow: 'visible',
+      opacity,
+      filter:
+        'drop-shadow(-10px 38px 52px rgba(0,0,0,0.3)) drop-shadow(-4px 16px 26px rgba(65,48,110,0.11))',
+      ...style,
+    }}
+  >
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        borderRadius: 22,
+        borderTop: `4px solid ${accent}`,
+        background: [
+          'linear-gradient(152deg, rgba(255,255,255,1) 0%, rgba(253,252,255,1) 38%, rgba(248,246,253,1) 100%)',
+          'radial-gradient(ellipse 85% 65% at 14% 10%, rgba(255,255,255,0.98), rgba(255,255,255,0) 58%)',
+          'radial-gradient(ellipse 70% 55% at 92% 88%, rgba(124,58,237,0.045), rgba(124,58,237,0) 52%)',
+        ].join(', '),
+        boxShadow: [
+          cardShadow,
+          'inset 0 0 0 1px rgba(231,228,239,0.95)',
+          '0 0 7px rgba(124,58,237,0.14)',
+          'inset 0 -16px 30px rgba(112,87,157,0.05)',
+        ].join(', '),
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: 22,
+          pointerEvents: 'none',
+          background:
+            'linear-gradient(135deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 100%), radial-gradient(circle at 0% 100%, rgba(124,58,237,0.06), rgba(124,58,237,0) 38%)',
+        }}
+      />
+      {children}
+    </div>
+  </div>
+);
+
+const ResolutionCertificatesCard = ({frame}: {frame: number}) => {
+  const dock = smootherStep01(
+    (frame - F2_RESOLUTION_DOCK_START) /
+      (F2_RESOLUTION_DOCK_END - F2_RESOLUTION_DOCK_START),
+  );
+  const settle = smoothBump(
+    frame,
+    F2_RESOLUTION_DOCK_END - 12,
+    F2_RESOLUTION_DOCK_END + 4,
+    F2_RESOLUTION_DOCK_END + 14,
+    F2_RESOLUTION_DOCK_END + 36,
+  );
+
+  return (
+    <ResolutionCardShell
+      style={{
+        left: 48,
+        top: 92,
+        width: 690,
+        height: 286 + settle * 5,
+      }}
+    >
+      <div style={{padding: '32px 32px 26px'}}>
+        <IslandHeader
+          icon={<Award size={24} strokeWidth={2.4} />}
+          title="Your Certificates"
+          subtitle={`${smoothCount(frame, F2_RESOLUTION_DOCK_START + 18, F2_RESOLUTION_DOCK_END - 6, 1, 2)} earned certificates`}
+        />
+        <div style={{display: 'grid', gap: 12, marginTop: 24}}>
+          <div
+            style={{
+              height: 62,
+              borderRadius: 16,
+              border: '1px solid rgba(231,229,239,0.95)',
+              background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 22px',
+              boxShadow:
+                '0 1px 0 rgba(255,255,255,0.88) inset, 0 12px 26px rgba(15,23,42,0.042), 0 4px 10px rgba(15,23,42,0.035)',
+            }}
+          >
+            <span style={{fontSize: 14, fontWeight: 720}}>Phishing Awareness Essentials</span>
+            <div style={{display: 'flex', alignItems: 'center', gap: 14}}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 760,
+                  color: colors.primary,
+                  padding: '8px 12px',
+                  borderRadius: 999,
+                  background: 'rgba(124,58,237,0.08)',
+                  border: '1px solid rgba(124,58,237,0.16)',
+                }}
+              >
+                Until 28/03/2027
+              </span>
+              <ExternalLink size={15} color="#a1a1aa" />
+            </div>
+          </div>
+          <div
+            style={{
+              opacity: smootherStep01((dock - 0.42) / 0.58),
+              transform: `translateY(${(1 - smootherStep01((dock - 0.42) / 0.58)) * -8 + settle * 2}px)`,
+            }}
+          >
+            <CertificateRow progress={dock} />
+          </div>
+        </div>
+      </div>
+    </ResolutionCardShell>
+  );
+};
+
+const ResolutionCampaignCard = () => {
+  const rows = [
+    {name: 'Payroll Review Notice', date: 'Jan 12, 2026', status: 'Reported', color: colors.primary},
+    {name: 'VPN Reset Required', date: 'Feb 18, 2026', status: 'Ignored', color: colors.amber},
+    {name: 'Unusual Sign-in Attempt', date: 'Apr 8, 2026', status: 'Phished', color: colors.red},
+  ];
+
+  return (
+    <ResolutionCardShell style={{left: 845, top: 84, width: 680, height: 284}}>
+      <div style={{padding: '27px 30px 20px'}}>
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+          <IslandHeader icon={<BarChart3 size={24} strokeWidth={2.4} />} title="Recent Campaigns" subtitle="3 phishing simulations" />
+          <div style={{display: 'flex', gap: 10}}>
+            <span style={{fontSize: 12, fontWeight: 730, color: colors.red, padding: '7px 12px', borderRadius: 999, background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.18)'}}>1 phished</span>
+            <span style={{fontSize: 12, fontWeight: 730, color: colors.primary, padding: '7px 12px', borderRadius: 999, background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.18)'}}>1 reported</span>
+          </div>
+        </div>
+        <div style={{display: 'grid', gap: 9, marginTop: 17}}>
+          {rows.map((row) => (
+            <div
+              key={row.name}
+              style={{
+                height: 50,
+                borderRadius: 15,
+                border: '1px solid rgba(231,229,239,0.95)',
+                background: 'linear-gradient(180deg, #ffffff, #fcfbfe)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '0 18px',
+                boxShadow:
+                  '0 1px 0 rgba(255,255,255,0.9) inset, 0 8px 20px rgba(15,23,42,0.036), 0 2px 6px rgba(15,23,42,0.03)',
+              }}
+            >
+              <div>
+                <div style={{fontSize: 14, fontWeight: 760}}>{row.name}</div>
+                <div style={{fontSize: 11, color: colors.lightMuted, marginTop: 4}}>{row.date}</div>
+              </div>
+              <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
+                <span style={{width: 6, height: 6, borderRadius: 999, background: row.color}} />
+                <span style={{fontSize: 12, fontWeight: 730, color: row.color}}>{row.status}</span>
+                <ChevronRight size={14} color="#b8b5c2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </ResolutionCardShell>
+  );
+};
+
+const ResolutionAssignedTrainingCard = () => (
+  <ResolutionCardShell
+    style={{left: 1096, top: 420, width: 430, height: 204}}
+    accent="rgba(167,139,250,0.74)"
+    opacity={0.78}
+  >
+    <div style={{padding: '25px 28px 22px'}}>
+      <div style={{fontSize: 21, fontWeight: 790}}>Assigned Training</div>
+      <div
+        style={{
+          marginTop: 18,
+          minHeight: 62,
+          borderRadius: 16,
+          border: '1px solid rgba(231,229,239,0.95)',
+          background: 'linear-gradient(180deg, #ffffff 0%, #fcfbfe 100%)',
+          padding: '0 16px',
+          display: 'grid',
+          gridTemplateColumns: '38px 1fr auto',
+          gap: 12,
+          alignItems: 'center',
+        }}
+      >
+        <div
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 13,
+            display: 'grid',
+            placeItems: 'center',
+            background: 'linear-gradient(135deg, rgba(52,211,153,0.18), rgba(124,58,237,0.08))',
+            color: colors.green,
+            border: '1px solid rgba(52,211,153,0.18)',
+          }}
+        >
+          <CheckCircle2 size={22} strokeWidth={2.7} />
+        </div>
+        <div>
+          <div style={{fontSize: 17, fontWeight: 810, lineHeight: 1.18, color: colors.lightText}}>
+            Credential Theft Defense
+          </div>
+          <div style={{fontSize: 12, color: colors.green, marginTop: 5, fontWeight: 720}}>
+            Completed
+          </div>
+        </div>
+        <span style={{fontSize: 11, color: colors.lightMuted, fontWeight: 740, whiteSpace: 'nowrap'}}>
+          8 min
+        </span>
+      </div>
+    </div>
+  </ResolutionCardShell>
+);
+
+const ResolutionWeekCard = () => (
+  <ResolutionCardShell style={{left: 1096, top: 690, width: 430, height: 206}} opacity={0.9}>
+    <div style={{padding: '27px 30px'}}>
+      <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+        <div style={{fontSize: 17, fontWeight: 780}}>This Week</div>
+        <span style={{fontSize: 12, color: colors.primary, fontWeight: 760, padding: '6px 12px', borderRadius: 999, background: 'rgba(124,58,237,0.09)', border: '1px solid rgba(124,58,237,0.18)'}}>Active</span>
+      </div>
+      <div
+        style={{
+          marginTop: 19,
+          borderRadius: 18,
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,0.45), rgba(124,58,237,0.06)), linear-gradient(180deg, rgba(124,58,237,0.09), rgba(124,58,237,0.04))',
+          border: '1px solid rgba(124,58,237,0.16)',
+          height: 112,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1px 1fr',
+          alignItems: 'center',
+        }}
+      >
+        <div style={{textAlign: 'center'}}>
+          <Clock size={18} color="#9b96a6" />
+          <div style={{fontSize: 54, fontWeight: 820, color: '#70717d', lineHeight: 1, marginTop: 3}}>7</div>
+          <div style={{fontSize: 11, color: '#9b96a6', fontWeight: 730}}>hours</div>
+        </div>
+        <div style={{height: 70, background: 'rgba(124,58,237,0.14)'}} />
+        <div style={{textAlign: 'center'}}>
+          <BookOpen size={18} color="#9b96a6" />
+          <div style={{fontSize: 54, fontWeight: 820, color: '#70717d', lineHeight: 1, marginTop: 3}}>4</div>
+          <div style={{fontSize: 11, color: '#9b96a6', fontWeight: 730}}>modules</div>
+        </div>
+      </div>
+    </div>
+  </ResolutionCardShell>
+);
+
+const ResolutionRiskGraphCard = ({frame}: {frame: number}) => {
+  const drop = smootherStep01(
+    (frame - F2_RESOLUTION_RISK_DROP_START) /
+      (F2_RESOLUTION_RISK_DROP_END - F2_RESOLUTION_RISK_DROP_START),
+  );
+  const pulse = smoothBump(
+    frame,
+    F2_RESOLUTION_RISK_DROP_START + 24,
+    F2_RESOLUTION_RISK_DROP_START + 48,
+    F2_RESOLUTION_RISK_DROP_START + 70,
+    F2_RESOLUTION_RISK_DROP_START + 104,
+  );
+  const endY = mix(80, 166, drop);
+  const controlY = mix(108, 148, drop);
+  const path = `M 70 400 C 160 408 250 374 355 360 C 460 346 490 386 600 310 C 710 234 770 268 910 196 C 1050 124 1146 ${controlY} 1210 ${endY}`;
+  const areaPath = `${path} L 1210 440 L 70 440 Z`;
+  const value = smoothCount(frame, F2_RESOLUTION_RISK_DROP_START, F2_RESOLUTION_RISK_DROP_END, 58, 42);
+  const delta = smoothCount(frame, F2_RESOLUTION_RISK_DROP_START + 8, F2_RESOLUTION_RISK_DROP_END - 8, 0, 16);
+
+  return (
+    <ResolutionCardShell style={{left: 48, top: 398, width: 1020, height: 562}}>
+      <div style={{position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column'}}>
+        <div style={{padding: '24px 52px 0', flexShrink: 0, overflow: 'hidden'}}>
+          <div style={{fontSize: 31, fontWeight: 800, color: colors.lightText, marginBottom: 16}}>Risk Trend</div>
+          <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
+            <div>
+              <div style={{display: 'flex', alignItems: 'flex-start', gap: 8}}>
+                <span style={{fontSize: 58, fontWeight: 800, color: colors.lightText, letterSpacing: -2, lineHeight: 0.88}}>
+                  {value}
+                </span>
+                <span
+                  style={{
+                    opacity: drop,
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: 5,
+                    marginTop: 1,
+                    transform: `translateY(${(1 - drop) * -6}px)`,
+                  }}
+                >
+                  <span style={{fontSize: 22, fontWeight: 700, color: colors.green, letterSpacing: -0.4, lineHeight: 1}}>
+                    -{delta}
+                  </span>
+                </span>
+              </div>
+              <div style={{fontSize: 12, fontWeight: 750, color: '#9b97a6', letterSpacing: 1.7, textTransform: 'uppercase', marginTop: 4}}>
+                Risk Score
+              </div>
+            </div>
+            <div style={{display: 'flex', gap: 0, borderRadius: 12, overflow: 'hidden', border: '1px solid rgba(124,58,237,0.12)', background: '#ffffff'}}>
+              {(['Year', 'Month', 'Week'] as const).map((label) => {
+                const isActive = label === 'Year';
+                return (
+                  <div
+                    key={label}
+                    style={{
+                      padding: '10px 28px',
+                      fontSize: 16,
+                      fontWeight: 700,
+                      letterSpacing: 0.5,
+                      color: isActive ? '#ffffff' : '#9b97a6',
+                      background: isActive ? colors.primary : 'transparent',
+                      borderRight: label !== 'Week' ? '1px solid rgba(124,58,237,0.09)' : 'none',
+                    }}
+                  >
+                    {label.toUpperCase()}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+        <div style={{flex: 1, position: 'relative', marginTop: -4}}>
+          <svg
+            viewBox="0 0 1280 460"
+            preserveAspectRatio="xMidYMid meet"
+            style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}
+          >
+            <defs>
+              <linearGradient id="f2-resolution-risk-stroke" x1="0" x2="1" y1="0" y2="0">
+                <stop offset="0" stopColor={colors.primarySoft} />
+                <stop offset="0.68" stopColor={colors.primary} />
+                <stop offset="1" stopColor={drop > 0.5 ? colors.green : colors.amber} />
+              </linearGradient>
+              <linearGradient id="f2-resolution-risk-area" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stopColor="rgba(124,58,237,0.17)" />
+                <stop offset="1" stopColor="rgba(52,211,153,0.025)" />
+              </linearGradient>
+              <filter id="f2-resolution-green-glow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="8" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <g opacity={0.82}>
+              {riskGridY.map((g) => (
+                <line key={g.y} x1="50" x2="1230" y1={g.y} y2={g.y} stroke="#e8e5ef" strokeWidth="1" />
+              ))}
+              <line x1="50" x2="1230" y1="440" y2="440" stroke="#ded9ea" strokeWidth="1" />
+            </g>
+            <g opacity={0.72}>
+              {riskGridY.map((g) => (
+                <text key={g.label} x="38" y={g.y + 5} fill="#8b8797" fontSize="12" fontWeight="700" textAnchor="end">
+                  {g.label}
+                </text>
+              ))}
+            </g>
+            <g opacity={0.76}>
+              {riskMonths.map((m) => (
+                <text key={m.label} x={m.x} y="455" fill="#8b8797" fontSize="12" fontWeight="800" textAnchor="middle" letterSpacing="1">
+                  {m.label}
+                </text>
+              ))}
+            </g>
+            <path d={areaPath} fill="url(#f2-resolution-risk-area)" opacity={0.9} />
+            <path
+              d={path}
+              stroke="rgba(124,58,237,0.16)"
+              strokeWidth="22"
+              fill="none"
+              strokeLinecap="round"
+              opacity={0.36}
+            />
+            <path
+              d={path}
+              stroke="url(#f2-resolution-risk-stroke)"
+              strokeWidth="5"
+              fill="none"
+              strokeLinecap="round"
+              filter={drop > 0.35 ? 'url(#f2-resolution-green-glow)' : undefined}
+            />
+            {riskMonths.map((m) => {
+              const y = m.label === 'SEP' ? endY : riskDotY[m.label] ?? 300;
+              const isEnd = m.label === 'SEP';
+              return (
+                <circle
+                  key={m.label}
+                  cx={m.x}
+                  cy={y}
+                  r={isEnd ? 4.8 + pulse * 2 : 3.5}
+                  fill={isEnd ? mixColor(colors.amber, colors.green, drop) : colors.primary}
+                  opacity={1}
+                />
+              );
+            })}
+            <g opacity={drop}>
+              <circle
+                cx={riskEndPoint.x}
+                cy={endY}
+                r={10 + pulse * 16}
+                fill="none"
+                stroke={colors.green}
+                strokeWidth="2"
+                opacity={0.34 * (1 - pulse * 0.45)}
+              />
+              <circle cx={riskEndPoint.x} cy={endY} r="10" fill="none" stroke={colors.green} strokeWidth="2" opacity="0.45" />
+            </g>
+          </svg>
+        </div>
+      </div>
+    </ResolutionCardShell>
+  );
+};
+
+const hexToRgb = (hex: string) => {
+  const normalized = hex.replace('#', '');
+  return {
+    r: parseInt(normalized.slice(0, 2), 16),
+    g: parseInt(normalized.slice(2, 4), 16),
+    b: parseInt(normalized.slice(4, 6), 16),
+  };
+};
+
+const mixColor = (from: string, to: string, progress: number) => {
+  const a = hexToRgb(from);
+  const b = hexToRgb(to);
+  const t = clamp01(progress);
+  return `rgb(${Math.round(mix(a.r, b.r, t))}, ${Math.round(mix(a.g, b.g, t))}, ${Math.round(mix(a.b, b.b, t))})`;
+};
+
+const DockingCertificate = ({frame, fps}: {frame: number; fps: number}) => {
+  const dock = smootherStep01(
+    (frame - F2_RESOLUTION_DOCK_START) /
+      (F2_RESOLUTION_DOCK_END - F2_RESOLUTION_DOCK_START),
+  );
+  const rowIn = smootherStep01((dock - 0.58) / 0.42);
+  const press = smoothBump(
+    frame,
+    F2_RESOLUTION_DOCK_END - 14,
+    F2_RESOLUTION_DOCK_END + 2,
+    F2_RESOLUTION_DOCK_END + 10,
+    F2_RESOLUTION_DOCK_END + 34,
+  );
+  const source = {left: 300, top: 158, width: 1000, height: 610};
+  const target = {left: 80, top: 226, width: 626, height: 64};
+  const left = mix(source.left, target.left, dock);
+  const top = mix(source.top, target.top, dock) - press * 3;
+  const width = mix(source.width, target.width, dock);
+  const height = mix(source.height, target.height, dock);
+  const radius = mix(34, 16, dock);
+  const detailOpacity = 1 - smootherStep01((dock - 0.2) / 0.48);
+  const handoffOpacity = 1 - smootherStep01((frame - (F2_RESOLUTION_DOCK_END + 8)) / 28);
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        width,
+        height,
+        borderRadius: radius,
+        overflow: 'hidden',
+        opacity: handoffOpacity,
+        background:
+          'linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(252,251,255,0.98) 48%, rgba(243,240,250,0.98) 100%)',
+        border: '1px solid rgba(255,255,255,0.72)',
+        boxShadow: [
+          `0 ${mix(54, 12, dock)}px ${mix(110, 30, dock)}px rgba(0,0,0,${mix(0.42, 0.16, dock)})`,
+          `0 0 ${mix(86, 22, dock)}px rgba(124,58,237,${mix(0.22, 0.12, dock)})`,
+          'inset 0 1px 0 rgba(255,255,255,1)',
+        ].join(', '),
+        transform: [
+          `perspective(1600px) rotateX(${mix(0.8, 0, dock)}deg) rotateY(${mix(-1.2, 0, dock)}deg)`,
+          `scale(${1 + press * 0.012})`,
+        ].join(' '),
+        transformOrigin: '50% 50%',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          opacity: detailOpacity,
+          filter: `blur(${dock * 2.5}px)`,
+          transform: `scale(${1 - dock * 0.018})`,
+        }}
+      >
+        <CertificateSlabContent frame={frame} fps={fps} progress={1} />
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          opacity: rowIn,
+          transform: `scale(${0.985 + rowIn * 0.015})`,
+        }}
+      >
+        <CertificateRow progress={dock} compact />
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          opacity: smoothBump(
+            frame,
+            F2_RESOLUTION_DOCK_START + 18,
+            F2_RESOLUTION_DOCK_START + 42,
+            F2_RESOLUTION_DOCK_START + 62,
+            F2_RESOLUTION_DOCK_END,
+          ) * 0.72,
+          background:
+            'linear-gradient(108deg, transparent 16%, rgba(255,255,255,0.2) 31%, rgba(255,255,255,0.76) 45%, rgba(226,213,255,0.22) 56%, transparent 74%)',
+          transform: `translateX(${mix(-width * 0.7, width * 0.78, smootherStep01((frame - (F2_RESOLUTION_DOCK_START + 14)) / 58))}px) rotate(3deg)`,
+          mixBlendMode: 'screen',
+          pointerEvents: 'none',
+        }}
+      />
+    </div>
+  );
+};
+
+const ResolutionDashboardLayer = ({frame, fps}: {frame: number; fps: number}) => {
+  const appear = fade(frame, F2_RESOLUTION_START, F2_RESOLUTION_START + 18);
+  if (appear <= 0) {
+    return null;
+  }
+
+  const dashboard = getResolutionDashboardTransform(frame);
+  const dock = smootherStep01(
+    (frame - F2_RESOLUTION_DOCK_START) /
+      (F2_RESOLUTION_DOCK_END - F2_RESOLUTION_DOCK_START),
+  );
+  const backdropResolve = smootherStep01((frame - F2_RESOLUTION_DOCK_START) / 70);
+
+  return (
+    <AbsoluteFill style={{zIndex: 58, pointerEvents: 'none', opacity: appear}}>
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'radial-gradient(circle at 48% 64%, rgba(167,139,250,0.16), transparent 34%), radial-gradient(circle at 88% 25%, rgba(124,58,237,0.14), transparent 28%), #07060b',
+          opacity: mix(0.2, 0.96, backdropResolve),
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          transform: `perspective(1900px) ${dashboard.transform}`,
+          transformOrigin: '42% 58%',
+          transformStyle: 'preserve-3d',
+        }}
+      >
+        <ResolutionCertificatesCard frame={frame} />
+        <ResolutionCampaignCard />
+        <ResolutionRiskGraphCard frame={frame} />
+        <ResolutionAssignedTrainingCard />
+        <ResolutionWeekCard />
+      </div>
+      <DockingCertificate frame={frame} fps={fps} />
+      <div
+        style={{
+          position: 'absolute',
+          left: 42,
+          top: 84,
+          width: 704,
+          height: 306,
+          borderRadius: 30,
+          opacity: smoothBump(
+            frame,
+            F2_RESOLUTION_DOCK_END - 18,
+            F2_RESOLUTION_DOCK_END + 4,
+            F2_RESOLUTION_DOCK_END + 22,
+            F2_RESOLUTION_DOCK_END + 52,
+          ) * (0.22 + dock * 0.18),
+          border: '2px solid rgba(52,211,153,0.36)',
+          boxShadow: '0 0 52px rgba(52,211,153,0.18), inset 0 0 24px rgba(52,211,153,0.08)',
+        }}
+      />
     </AbsoluteFill>
   );
 };
