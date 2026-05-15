@@ -1881,17 +1881,14 @@ const CertificateSlabContent = ({
   const contentIn = smootherStep01((frame - (F2_CERTIFICATE_MORPH_START + 4)) / 24) * progress;
   const logoIn = smootherStep01((frame - (F2_CERTIFICATE_REVEAL_START - 8)) / 18) * progress;
   const titleIn = smootherStep01((frame - (F2_CERTIFICATE_REVEAL_START + 4)) / 24) * progress;
-  const stampIn = spring({
-    frame: Math.max(0, frame - F2_CERTIFICATE_STAMP_FRAME),
-    fps,
-    config: {damping: 10.5, stiffness: 210, mass: 0.58},
-  });
+  const stampInk = smootherStep01((frame - (F2_CERTIFICATE_STAMP_FRAME + 1)) / 18);
+  const stampRevealRadius = 14 + stampInk * 94;
   const stampPress = smoothBump(
     frame,
-    F2_CERTIFICATE_STAMP_FRAME - 3,
+    F2_CERTIFICATE_STAMP_FRAME - 4,
     F2_CERTIFICATE_STAMP_FRAME + 1,
-    F2_CERTIFICATE_STAMP_FRAME + 4,
-    F2_CERTIFICATE_STAMP_FRAME + 18,
+    F2_CERTIFICATE_STAMP_FRAME + 5,
+    F2_CERTIFICATE_STAMP_FRAME + 15,
   );
   const shine = smoothBump(
     frame,
@@ -2135,15 +2132,27 @@ const CertificateSlabContent = ({
           bottom: 116,
           width: 256,
           height: 256,
-          opacity: clamp01(stampIn) * progress,
+          opacity: progress,
           transform: [
-            `translateY(${(1 - clamp01(stampIn)) * -26 + stampPress * 7}px)`,
-            `rotate(${mix(-17, -8, clamp01(stampIn)) + stampPress * 1.3}deg)`,
-            `scale(${0.68 + Math.min(stampIn, 1.08) * 0.32 - stampPress * 0.045})`,
+            `translateY(${stampPress * 5}px)`,
+            `rotate(${-8 + stampPress * 0.8}deg)`,
+            `scale(${1.018 - stampPress * 0.035})`,
           ].join(' '),
           transformOrigin: '50% 50%',
         }}
       >
+        <div
+          style={{
+            position: 'absolute',
+            inset: 18,
+            borderRadius: '50%',
+            opacity: stampPress * 0.28,
+            border: '2px solid rgba(124,58,237,0.28)',
+            background: 'radial-gradient(circle, rgba(124,58,237,0.08), transparent 62%)',
+            filter: 'blur(1.2px)',
+            transform: `scale(${0.9 + stampPress * 0.08})`,
+          }}
+        />
         <Img
           src={staticFile('assets/SL-Certificate-Stamp.png')}
           style={{
@@ -2151,7 +2160,10 @@ const CertificateSlabContent = ({
             height: '100%',
             objectFit: 'contain',
             display: 'block',
-            filter: `drop-shadow(0 ${10 + stampPress * 7}px ${18 + stampPress * 12}px rgba(124,58,237,${0.14 + stampPress * 0.08}))`,
+            opacity: stampInk,
+            filter: `drop-shadow(0 ${2 + stampPress * 2}px ${4 + stampPress * 5}px rgba(124,58,237,${0.04 + stampPress * 0.06}))`,
+            maskImage: `radial-gradient(circle at 50% 50%, black 0%, black ${stampRevealRadius}%, transparent ${stampRevealRadius + 10}%)`,
+            WebkitMaskImage: `radial-gradient(circle at 50% 50%, black 0%, black ${stampRevealRadius}%, transparent ${stampRevealRadius + 10}%)`,
           }}
         />
       </div>
