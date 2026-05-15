@@ -12,6 +12,7 @@ import {
 import type {CSSProperties, ReactNode} from 'react';
 import {
   AbsoluteFill,
+  Img,
   interpolate,
   OffthreadVideo,
   spring,
@@ -52,6 +53,10 @@ const colors = {
 
 const fontFamily =
   'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+const certificateDisplayFont =
+  '"Aptos Display", "Segoe UI Variable Display", "SF Pro Display", Inter, ui-sans-serif, system-ui, sans-serif';
+const certificateTextFont =
+  '"Aptos", "Segoe UI Variable Text", Inter, ui-sans-serif, system-ui, sans-serif';
 
 const NOTIFY_TITLE = 'New Training Assigned';
 /** Capsule geometry — tightened icon↔copy gap; title sized up inside coal shell */
@@ -220,6 +225,9 @@ const F2_COURSE_OPEN_END = 462;
 const F2_MODULE_WAVE_START = 512;
 const F2_MODULE_STAGGER = 24;
 const F2_MODULE_FILL_DURATION = 48;
+const F2_CERTIFICATE_MORPH_START = 646;
+const F2_CERTIFICATE_REVEAL_START = 698;
+const F2_CERTIFICATE_STAMP_FRAME = 742;
 
 const dashboardGraphRect = {
   left: 48,
@@ -1861,6 +1869,310 @@ const CourseModuleWaveRow = ({
   );
 };
 
+const CertificateSlabContent = ({
+  frame,
+  fps,
+  progress,
+}: {
+  frame: number;
+  fps: number;
+  progress: number;
+}) => {
+  const contentIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START) / 34) * progress;
+  const logoIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 8) / 22) * progress;
+  const titleIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 16) / 26) * progress;
+  const stampIn = spring({
+    frame: Math.max(0, frame - F2_CERTIFICATE_STAMP_FRAME),
+    fps,
+    config: {damping: 10.5, stiffness: 210, mass: 0.58},
+  });
+  const stampPress = smoothBump(
+    frame,
+    F2_CERTIFICATE_STAMP_FRAME - 3,
+    F2_CERTIFICATE_STAMP_FRAME + 1,
+    F2_CERTIFICATE_STAMP_FRAME + 4,
+    F2_CERTIFICATE_STAMP_FRAME + 18,
+  );
+  const shine = smoothBump(
+    frame,
+    F2_CERTIFICATE_STAMP_FRAME + 8,
+    F2_CERTIFICATE_STAMP_FRAME + 22,
+    F2_CERTIFICATE_STAMP_FRAME + 48,
+    F2_CERTIFICATE_STAMP_FRAME + 78,
+  );
+  const detailIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 26) / 30) * progress;
+  const footerIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 36) / 30) * progress;
+
+  if (progress <= 0.01) {
+    return null;
+  }
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        opacity: contentIn,
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 18,
+          borderRadius: 28,
+          border: '1px solid rgba(35,24,56,0.075)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.58)',
+          opacity: 0.62,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          right: 74,
+          width: 184,
+          height: '100%',
+          opacity: 0.58 * progress,
+          background:
+            'linear-gradient(180deg, rgba(124,58,237,0.09), rgba(167,139,250,0.13) 52%, rgba(124,58,237,0.08))',
+          clipPath: 'polygon(0 0, 100% 0, 100% 87%, 50% 78%, 0 87%)',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 38,
+          borderRadius: 26,
+          opacity: 0.22 * progress,
+          background:
+            'repeating-radial-gradient(circle at 62% 46%, rgba(124,58,237,0.16) 0px, rgba(124,58,237,0.16) 1px, transparent 2px, transparent 15px)',
+          maskImage: 'linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0,0,0,0.25) 66%, rgba(0,0,0,0.74) 100%)',
+          WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, transparent 48%, rgba(0,0,0,0.25) 66%, rgba(0,0,0,0.74) 100%)',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: 72,
+          top: 42,
+          width: 218,
+          opacity: logoIn,
+          transform: `translateY(${(1 - logoIn) * 8}px)`,
+        }}
+      >
+        <Img
+          src={staticFile('assets/SL-Dark-logo.svg')}
+          style={{width: '100%', height: 'auto', display: 'block'}}
+        />
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: 72,
+          top: 150,
+          width: 575,
+          textAlign: 'left',
+          opacity: titleIn,
+          transform: `translateY(${(1 - titleIn) * 16}px)`,
+        }}
+      >
+        <div
+          style={{
+            fontSize: 17,
+            lineHeight: 1,
+            fontFamily: certificateTextFont,
+            fontWeight: 760,
+            color: '#888596',
+            textTransform: 'uppercase',
+          }}
+        >
+          Certificate of completion
+        </div>
+        <div
+          style={{
+            marginTop: 18,
+            fontSize: 67,
+            lineHeight: 0.94,
+            fontFamily: certificateDisplayFont,
+            fontWeight: 760,
+            color: '#14131f',
+            letterSpacing: 0,
+            textWrap: 'balance',
+          }}
+        >
+          Credential Theft Defense
+        </div>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: 72,
+          top: 338,
+          width: 470,
+          opacity: detailIn,
+          transform: `translateY(${(1 - detailIn) * 12}px)`,
+        }}
+      >
+        <div
+          style={{
+            fontSize: 18,
+            lineHeight: 1.15,
+            fontFamily: certificateTextFont,
+            fontWeight: 520,
+            color: '#777184',
+          }}
+        >
+          This certifies that
+        </div>
+        <div
+          style={{
+            marginTop: 7,
+            fontSize: 44,
+            lineHeight: 1,
+            fontFamily: certificateDisplayFont,
+            fontWeight: 760,
+            color: '#6d42ee',
+            letterSpacing: 0,
+          }}
+        >
+          Jane Doe
+        </div>
+        <div
+          style={{
+            marginTop: 10,
+            fontSize: 16,
+            lineHeight: 1.18,
+            fontFamily: certificateTextFont,
+            fontWeight: 520,
+            color: '#777184',
+          }}
+        >
+          successfully completed the course
+        </div>
+        <div
+          style={{
+            marginTop: 3,
+            fontSize: 17,
+            lineHeight: 1.1,
+            fontFamily: certificateTextFont,
+            fontWeight: 770,
+            color: '#7044ee',
+          }}
+        >
+          Credential Theft Defense
+        </div>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          right: 94,
+          top: 90,
+          opacity: detailIn,
+          transform: `translateY(${(1 - detailIn) * 10}px)`,
+        }}
+      >
+        <div style={{fontSize: 12, lineHeight: 1, fontWeight: 850, color: '#8a8497', textTransform: 'uppercase'}}>
+          Course duration
+        </div>
+        <div style={{display: 'flex', alignItems: 'center', gap: 13, marginTop: 18}}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 10,
+              display: 'grid',
+              placeItems: 'center',
+              color: colors.primary,
+              background: 'rgba(124,58,237,0.1)',
+              border: '1px solid rgba(124,58,237,0.12)',
+            }}
+          >
+            <Clock size={22} strokeWidth={2.5} />
+          </div>
+          <div style={{fontSize: 20, fontWeight: 820, color: colors.lightText}}>8 min</div>
+        </div>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          left: 86,
+          bottom: 38,
+          display: 'flex',
+          gap: 78,
+          alignItems: 'flex-end',
+          opacity: footerIn,
+          transform: `translateY(${(1 - footerIn) * 14}px)`,
+        }}
+      >
+        <div style={{width: 190}}>
+          <Img
+            src={staticFile('assets/rubric.png')}
+            style={{
+              display: 'block',
+              width: 138,
+              height: 48,
+              objectFit: 'contain',
+              objectPosition: 'left center',
+              filter: 'brightness(0) saturate(100%) opacity(0.9)',
+              transform: 'rotate(-2deg) translateX(-2px)',
+              transformOrigin: '0 50%',
+            }}
+          />
+          <div style={{height: 2, marginTop: -3, background: 'rgba(124,58,237,0.42)'}} />
+          <div style={{marginTop: 8, fontSize: 12, fontWeight: 710, color: '#8a8497'}}>Head of Learning</div>
+        </div>
+        <div style={{width: 176}}>
+          <div style={{fontSize: 14, fontWeight: 850, color: colors.lightText}}>May 26, 2025</div>
+          <div style={{height: 2, marginTop: 12, background: 'rgba(124,58,237,0.42)'}} />
+          <div style={{marginTop: 8, fontSize: 12, fontWeight: 710, color: '#8a8497'}}>Date of completion</div>
+        </div>
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          right: 90,
+          bottom: 116,
+          width: 256,
+          height: 256,
+          opacity: clamp01(stampIn) * progress,
+          transform: [
+            `translateY(${(1 - clamp01(stampIn)) * -26 + stampPress * 7}px)`,
+            `rotate(${mix(-17, -8, clamp01(stampIn)) + stampPress * 1.3}deg)`,
+            `scale(${0.68 + Math.min(stampIn, 1.08) * 0.32 - stampPress * 0.045})`,
+          ].join(' '),
+          transformOrigin: '50% 50%',
+        }}
+      >
+        <Img
+          src={staticFile('assets/SL-Certificate-Stamp.png')}
+          style={{
+            width: '100%',
+            height: '100%',
+            objectFit: 'contain',
+            display: 'block',
+            filter: `drop-shadow(0 ${10 + stampPress * 7}px ${18 + stampPress * 12}px rgba(124,58,237,${0.14 + stampPress * 0.08}))`,
+          }}
+        />
+      </div>
+      <div
+        style={{
+          position: 'absolute',
+          top: -160,
+          bottom: -160,
+          width: 86,
+          left: -190,
+          opacity: shine * 0.44,
+          background:
+            'linear-gradient(104deg, transparent 0%, rgba(255,255,255,0.5) 48%, rgba(167,139,250,0.12) 56%, transparent 100%)',
+          transform: `translateX(${shine * 1240}px) rotate(14deg)`,
+          mixBlendMode: 'screen',
+        }}
+      />
+    </div>
+  );
+};
+
 const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
   const openProgress = smootherStep01((frame - F2_COURSE_OPEN_START) / (F2_COURSE_OPEN_END - F2_COURSE_OPEN_START));
   const shellSpring = spring({
@@ -1879,6 +2191,9 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
     (courseModules.length - 1) * F2_MODULE_STAGGER +
     F2_MODULE_FILL_DURATION;
   const finalLift = smoothBump(frame, finalModuleDone + 8, finalModuleDone + 22, finalModuleDone + 44, finalModuleDone + 74);
+  const certificateMorph = smootherStep01((frame - F2_CERTIFICATE_MORPH_START) / 58);
+  const courseContentOut = smootherStep01((frame - F2_CERTIFICATE_MORPH_START) / 32);
+  const certificateContentIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START) / 34);
 
   if (appear <= 0) {
     return null;
@@ -1886,11 +2201,16 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
 
   const origin = {left: 1086, top: 410, width: 444, height: 220};
   const target = {left: 166, top: 72, width: 1268, height: 858};
-  const left = mix(origin.left, target.left, openProgress);
-  const top = mix(origin.top, target.top, openProgress) - finalLift * 6;
-  const width = mix(origin.width, target.width, openProgress);
-  const height = mix(origin.height, target.height, openProgress);
-  const radius = mix(24, 34, openProgress);
+  const certificateTarget = {left: 300, top: 158, width: 1000, height: 610};
+  const courseLeft = mix(origin.left, target.left, openProgress);
+  const courseTop = mix(origin.top, target.top, openProgress) - finalLift * 6;
+  const courseWidth = mix(origin.width, target.width, openProgress);
+  const courseHeight = mix(origin.height, target.height, openProgress);
+  const left = mix(courseLeft, certificateTarget.left, certificateMorph);
+  const top = mix(courseTop, certificateTarget.top, certificateMorph);
+  const width = mix(courseWidth, certificateTarget.width, certificateMorph);
+  const height = mix(courseHeight, certificateTarget.height, certificateMorph);
+  const radius = mix(mix(24, 34, openProgress), 34, certificateMorph);
   const revealStart = F2_COURSE_OPEN_END - 1;
   const headerIn = smootherStep01((frame - revealStart) / 14);
   const sidePanelIn = smootherStep01((frame - (revealStart + 8)) / 18);
@@ -1947,9 +2267,9 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             'linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(252,251,255,0.98) 48%, rgba(243,240,250,0.98) 100%)',
           border: '1px solid rgba(255,255,255,0.7)',
           boxShadow: [
-            '0 54px 110px rgba(0,0,0,0.42)',
-            '0 22px 52px rgba(37,24,69,0.24)',
-            `0 0 ${42 + openProgress * 54}px rgba(124,58,237,${0.16 + openProgress * 0.14})`,
+            `0 ${54 - certificateMorph * 8}px ${110 - certificateMorph * 18}px rgba(0,0,0,${0.42 - certificateMorph * 0.04})`,
+            `0 ${22 + certificateMorph * 4}px ${52 + certificateMorph * 22}px rgba(37,24,69,${0.24 - certificateMorph * 0.04})`,
+            `0 0 ${42 + openProgress * 54 + certificateContentIn * 28}px rgba(124,58,237,${0.16 + openProgress * 0.14 + certificateContentIn * 0.08})`,
             'inset 0 1px 0 rgba(255,255,255,1)',
             'inset 0 -24px 48px rgba(124,58,237,0.035)',
           ].join(', '),
@@ -1970,6 +2290,9 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             position: 'relative',
             height: '100%',
             padding: '42px 52px 46px',
+            opacity: 1 - courseContentOut,
+            filter: `blur(${courseContentOut * 7}px)`,
+            transform: `translateY(${-courseContentOut * 22}px) scale(${1 - courseContentOut * 0.026})`,
           }}
         >
           <div style={{display: 'grid', gridTemplateColumns: '1fr 452px', gap: 36, height: '100%'}}>
@@ -2228,6 +2551,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             pointerEvents: 'none',
           }}
         />
+        <CertificateSlabContent frame={frame} fps={fps} progress={certificateMorph} />
       </div>
     </AbsoluteFill>
   );
