@@ -235,6 +235,8 @@ const F2_RESOLUTION_FLATTEN_START = 778;
 const F2_RESOLUTION_FLATTEN_END = 872;
 const F2_RESOLUTION_RISK_DROP_START = 808;
 const F2_RESOLUTION_RISK_DROP_END = 884;
+/** Same instant `CertificateIsland` row reaches full opacity (`rowIn` ends); overlay dock morph snaps off — no fade, no empty chrome. */
+const F2_OVERLAY_DOCK_REPLICA_SNAP_FRAME = F2_RESOLUTION_DOCK_END - 18 + 34;
 
 const dashboardGraphRect = {
   left: 48,
@@ -1354,7 +1356,21 @@ const CertificateRow = ({
         boxShadow: '0 10px 20px rgba(124,58,237,0.18), inset 0 1px 0 rgba(255,255,255,0.32)',
       }}
     >
-      <Award size={compact ? 20 : 22} strokeWidth={2.5} />
+      <div
+        style={{
+          width: compact ? 22 : 24,
+          height: compact ? 22 : 24,
+          background: '#ffffff',
+          maskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+          WebkitMaskImage: `url(${staticFile('assets/credential-theft-icon.png')})`,
+          maskRepeat: 'no-repeat',
+          WebkitMaskRepeat: 'no-repeat',
+          maskPosition: 'center',
+          WebkitMaskPosition: 'center',
+          maskSize: 'contain',
+          WebkitMaskSize: 'contain',
+        }}
+      />
     </div>
     <div style={{minWidth: 0}}>
       <div
@@ -2437,6 +2453,9 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
   );
   const dockRowIn = smootherStep01((dockProgress - 0.56) / 0.44);
   const handoffOut = smootherStep01((frame - (F2_RESOLUTION_DOCK_END + 8)) / 28);
+  const overlayDockReplicaVisible = frame < F2_OVERLAY_DOCK_REPLICA_SNAP_FRAME;
+  const certificateSlabBlurPx =
+    overlayDockReplicaVisible ? dockProgress * 2.5 * (1 - handoffOut) : 0;
   const resolutionBackdropOut = smootherStep01((frame - F2_RESOLUTION_START) / 24);
   const left = mix(certificateLeft, dockTarget.left, dockProgress);
   const top = mix(certificateTop, dockTarget.top, dockProgress);
@@ -2481,7 +2500,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
           borderRadius: '50%',
           background: 'rgba(0,0,0,0.48)',
           filter: 'blur(32px)',
-          opacity: openProgress * 0.58 * (1 - handoffOut),
+          opacity: openProgress * 0.58 * (1 - handoffOut) * (overlayDockReplicaVisible ? 1 : 0),
           transform: `scaleX(${0.82 + openProgress * 0.18})`,
         }}
       />
@@ -2494,6 +2513,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
           height,
           borderRadius: radius,
           overflow: 'hidden',
+          opacity: overlayDockReplicaVisible ? 1 : 0,
           transform: `perspective(1800px) rotateX(${mix(6.5, 0.8, openProgress)}deg) rotateY(${mix(9, -1.2, openProgress)}deg) scale(${0.985 + Math.min(shellSpring, 1.04) * 0.015})`,
           transformOrigin: '72% 54%',
           background:
@@ -2801,7 +2821,8 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             position: 'absolute',
             inset: 0,
             opacity: certificateDetailOpacity,
-            filter: `blur(${dockProgress * 2.5}px)`,
+            filter:
+              certificateSlabBlurPx > 0.02 ? `blur(${certificateSlabBlurPx}px)` : undefined,
           }}
         >
           <CertificateSlabContent frame={frame} fps={fps} progress={certificateMorph} />
