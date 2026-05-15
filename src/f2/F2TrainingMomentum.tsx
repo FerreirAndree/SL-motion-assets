@@ -226,8 +226,8 @@ const F2_MODULE_WAVE_START = 512;
 const F2_MODULE_STAGGER = 24;
 const F2_MODULE_FILL_DURATION = 48;
 const F2_CERTIFICATE_MORPH_START = 646;
-const F2_CERTIFICATE_REVEAL_START = 698;
-const F2_CERTIFICATE_STAMP_FRAME = 742;
+const F2_CERTIFICATE_REVEAL_START = 670;
+const F2_CERTIFICATE_STAMP_FRAME = 730;
 
 const dashboardGraphRect = {
   left: 48,
@@ -1878,9 +1878,9 @@ const CertificateSlabContent = ({
   fps: number;
   progress: number;
 }) => {
-  const contentIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START) / 34) * progress;
-  const logoIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 8) / 22) * progress;
-  const titleIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 16) / 26) * progress;
+  const contentIn = smootherStep01((frame - (F2_CERTIFICATE_MORPH_START + 4)) / 24) * progress;
+  const logoIn = smootherStep01((frame - (F2_CERTIFICATE_REVEAL_START - 8)) / 18) * progress;
+  const titleIn = smootherStep01((frame - (F2_CERTIFICATE_REVEAL_START + 4)) / 24) * progress;
   const stampIn = spring({
     frame: Math.max(0, frame - F2_CERTIFICATE_STAMP_FRAME),
     fps,
@@ -1900,8 +1900,8 @@ const CertificateSlabContent = ({
     F2_CERTIFICATE_STAMP_FRAME + 48,
     F2_CERTIFICATE_STAMP_FRAME + 78,
   );
-  const detailIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 26) / 30) * progress;
-  const footerIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START + 36) / 30) * progress;
+  const detailIn = smootherStep01((frame - (F2_CERTIFICATE_REVEAL_START + 18)) / 24) * progress;
+  const footerIn = smootherStep01((frame - (F2_CERTIFICATE_REVEAL_START + 32)) / 24) * progress;
 
   if (progress <= 0.01) {
     return null;
@@ -2036,7 +2036,7 @@ const CertificateSlabContent = ({
             letterSpacing: 0,
           }}
         >
-          Jane Doe
+          Jackie Chan
         </div>
         <div
           style={{
@@ -2191,9 +2191,16 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
     (courseModules.length - 1) * F2_MODULE_STAGGER +
     F2_MODULE_FILL_DURATION;
   const finalLift = smoothBump(frame, finalModuleDone + 8, finalModuleDone + 22, finalModuleDone + 44, finalModuleDone + 74);
-  const certificateMorph = smootherStep01((frame - F2_CERTIFICATE_MORPH_START) / 58);
-  const courseContentOut = smootherStep01((frame - F2_CERTIFICATE_MORPH_START) / 32);
+  const certificateMorph = smootherStep01((frame - F2_CERTIFICATE_MORPH_START) / 42);
+  const courseContentOut = smootherStep01((frame - (F2_CERTIFICATE_MORPH_START + 8)) / 24);
   const certificateContentIn = smootherStep01((frame - F2_CERTIFICATE_REVEAL_START) / 34);
+  const certificateWash = smoothBump(
+    frame,
+    F2_CERTIFICATE_MORPH_START + 4,
+    F2_CERTIFICATE_MORPH_START + 16,
+    F2_CERTIFICATE_MORPH_START + 32,
+    F2_CERTIFICATE_MORPH_START + 52,
+  );
 
   if (appear <= 0) {
     return null;
@@ -2547,6 +2554,18 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
             background:
               'linear-gradient(105deg, transparent, rgba(255,255,255,0.5) 48%, rgba(167,139,250,0.22) 55%, transparent)',
             transform: `translateX(${mix(0, 1550, smootherStep01((frame - (F2_COURSE_OPEN_START + 10)) / 58))}px) rotate(12deg)`,
+            mixBlendMode: 'screen',
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: certificateWash * 0.72,
+            background:
+              'linear-gradient(108deg, transparent 16%, rgba(255,255,255,0.18) 31%, rgba(255,255,255,0.76) 45%, rgba(226,213,255,0.22) 56%, transparent 74%)',
+            transform: `translateX(${mix(-width * 0.82, width * 0.82, smootherStep01((frame - (F2_CERTIFICATE_MORPH_START + 4)) / 48))}px) rotate(3deg)`,
             mixBlendMode: 'screen',
             pointerEvents: 'none',
           }}
