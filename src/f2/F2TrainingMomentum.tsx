@@ -233,6 +233,9 @@ const F2_RESOLUTION_DOCK_START = 770;
 const F2_RESOLUTION_DOCK_END = 850;
 const F2_RESOLUTION_FLATTEN_START = 778;
 const F2_RESOLUTION_FLATTEN_END = 872;
+/** Flatten hits 1 at `FLATTEN_END` and snaps transforms/filters → subtle blur on cards; evaluate flatten only up to last sharp frame. */
+const flattenTimelineEvalFrame = (frame: number) =>
+  Math.min(frame, F2_RESOLUTION_FLATTEN_END - 1);
 const F2_RESOLUTION_RISK_DROP_START = 808;
 const F2_RESOLUTION_RISK_DROP_END = 884;
 /** Same instant `CertificateIsland` row reaches full opacity (`rowIn` ends); overlay dock morph snaps off — no fade, no empty chrome. */
@@ -252,7 +255,7 @@ const getDashboardCamera = (frame: number, _fps: number) => {
   );
   const cameraTravel = smootherStep01(cameraRaw);
   const resolutionFlatten = smootherStep01(
-    (frame - F2_RESOLUTION_FLATTEN_START) /
+    (flattenTimelineEvalFrame(frame) - F2_RESOLUTION_FLATTEN_START) /
       (F2_RESOLUTION_FLATTEN_END - F2_RESOLUTION_FLATTEN_START),
   );
   const cameraProgress = mix(cameraTravel, 0, resolutionFlatten);
@@ -1127,7 +1130,7 @@ const DashboardIsland = ({
       (F2_DASHBOARD_CAMERA_END - F2_DASHBOARD_CAMERA_START),
   );
   const resolutionFlatten = smootherStep01(
-    (frame - F2_RESOLUTION_FLATTEN_START) /
+    (flattenTimelineEvalFrame(frame) - F2_RESOLUTION_FLATTEN_START) /
       (F2_RESOLUTION_FLATTEN_END - F2_RESOLUTION_FLATTEN_START),
   );
   const depthReveal = cameraDepth * (1 - resolutionFlatten);
@@ -2844,7 +2847,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
 
 const getResolutionDashboardTransform = (frame: number) => {
   const flatten = smootherStep01(
-    (frame - F2_RESOLUTION_FLATTEN_START) /
+    (flattenTimelineEvalFrame(frame) - F2_RESOLUTION_FLATTEN_START) /
       (F2_RESOLUTION_FLATTEN_END - F2_RESOLUTION_FLATTEN_START),
   );
   const breathe = smoothBump(
