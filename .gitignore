@@ -2,3 +2,11 @@ node_modules/
 out/
 .env
 .DS_Store
+/**
+!/src/
+!/src/**
+!/public/
+!/public/assets/
+!/public/assets/SL-Certificate-Stamp.png
+!/public/assets/SL-Dark-logo.svg
+!/public/assets/rubric.png

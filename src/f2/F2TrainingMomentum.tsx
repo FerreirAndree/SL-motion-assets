@@ -337,23 +337,32 @@ const AmbientGrid = () => (
 
 // ─── Section 1: Risk Graph Hero ───────────────────────────────────────────────
 
-const RiskGraphHero = ({
+export const RiskGraphHero = ({
   frame,
   fps,
   focusProgress = 0,
+  disableCardTilt = false,
+  layoutFrameOverride,
+  disableLightMode = false,
+  fadeAreaOnRiskDrop = false,
 }: {
   frame: number;
   fps: number;
   focusProgress?: number;
+  disableCardTilt?: boolean;
+  layoutFrameOverride?: number;
+  disableLightMode?: boolean;
+  fadeAreaOnRiskDrop?: boolean;
 }) => {
-  const cardIn = fade(frame, 0, 24);
-  const lineProgress = fade(frame, 10, 78);
-  const headerIn = fade(frame, 6, 22);
-  const percentValue = smoothCount(frame, 18, 72, 0, 58);
-  const trendIn = fade(frame, 55, 68);
-  const trendValue = smoothCount(frame, 58, 76, 0, 12);
-  const dotIn = fade(frame, 72, 84);
-  const pulse = Math.sin(frame * 0.18) * 0.5 + 0.5;
+  const layoutFrame = layoutFrameOverride ?? frame;
+  const cardIn = fade(layoutFrame, 0, 24);
+  const lineProgress = fade(layoutFrame, 10, 78);
+  const headerIn = fade(layoutFrame, 6, 22);
+  const percentValue = smoothCount(layoutFrame, 18, 72, 0, 58);
+  const trendIn = fade(layoutFrame, 55, 68);
+  const trendValue = smoothCount(layoutFrame, 58, 76, 0, 12);
+  const dotIn = fade(layoutFrame, 72, 84);
+  const pulse = Math.sin(layoutFrame * 0.18) * 0.5 + 0.5;
   const riskDrop = smootherStep01(
     (frame - F2_RESOLUTION_RISK_DROP_START) /
       (F2_RESOLUTION_RISK_DROP_END - F2_RESOLUTION_RISK_DROP_START),
@@ -377,28 +386,33 @@ const RiskGraphHero = ({
   const resolvedRiskValue = smoothCount(frame, F2_RESOLUTION_RISK_DROP_START, F2_RESOLUTION_RISK_DROP_END, percentValue, 42);
   const resolvedRiskDelta = smoothCount(frame, F2_RESOLUTION_RISK_DROP_START + 8, F2_RESOLUTION_RISK_DROP_END - 8, 0, 16);
 
-  const introScale = spring({frame, fps, config: {damping: 22, stiffness: 60, mass: 1}});
+  const introScale = spring({frame: layoutFrame, fps, config: {damping: 22, stiffness: 60, mass: 1}});
   const graphScale = 0.92 + introScale * 0.08;
   const graphY = (1 - introScale) * 30;
 
   // Cinematic depth tilt — kicks in after card lands, left side dips into screen
-  const tiltProgress = spring({frame: Math.max(0, frame - 18), fps, config: {damping: 28, stiffness: 40, mass: 1.4}});
+  const tiltProgress = disableCardTilt
+    ? 0
+    : spring({frame: Math.max(0, layoutFrame - 18), fps, config: {damping: 28, stiffness: 40, mass: 1.4}});
   const tiltY = tiltProgress * -14;
   const tiltX = 2 + tiltProgress * 3;
 
-  const dropRaw = clamp01((frame - F2_DASHBOARD_DROP_START) / (F2_DASHBOARD_DROP_LAND - F2_DASHBOARD_DROP_START));
+  const dropRaw = clamp01(
+    (layoutFrame - F2_DASHBOARD_DROP_START) /
+      (F2_DASHBOARD_DROP_LAND - F2_DASHBOARD_DROP_START),
+  );
   const dropTravel = easeInOutCubic(dropRaw);
   const gravityDrop = Math.pow(dropRaw, 1.86);
   const airLift = -52 * Math.sin(Math.PI * dropRaw);
   const impact = smoothBump(
-    frame,
+    layoutFrame,
     F2_DASHBOARD_DROP_LAND - 3,
     F2_DASHBOARD_DROP_LAND + 2,
     F2_DASHBOARD_DROP_LAND + 4,
     F2_DASHBOARD_DROP_LAND + 11,
   );
   const landingCushion = smoothBump(
-    frame,
+    layoutFrame,
     F2_DASHBOARD_DROP_LAND - 8,
     F2_DASHBOARD_DROP_LAND + 1,
     F2_DASHBOARD_DROP_LAND + 3,
@@ -418,9 +432,9 @@ const RiskGraphHero = ({
   const dropRotateY = mix(tiltY, 0, dropTravel);
   const dropRotateZ = -1.35 * Math.sin(Math.PI * dropRaw) + impact * 0.1;
   const dropScale = graphScale * (1 - impact * 0.004);
-  const lightModeReveal = smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 12, frame);
+  const lightModeReveal = disableLightMode ? 0 : smoothStep(F2_DASHBOARD_DROP_START + 8, F2_DASHBOARD_DROP_LAND + 12, layoutFrame);
   const diagonalWipe = mix(-28, 220, lightModeReveal);
-  const camera = getDashboardCamera(frame, fps);
+  const camera = getDashboardCamera(layoutFrame, fps);
   const graphDepthReveal = camera.progress;
   const graphVisibleDepth = cardDepth * graphDepthReveal;
   const graphShellRadius = mix(28, 24, dropTravel);
@@ -454,7 +468,7 @@ const RiskGraphHero = ({
           filter: 'blur(20px)',
           opacity:
             smoothBump(
-              frame,
+              layoutFrame,
               F2_DASHBOARD_DROP_START + 16,
               F2_DASHBOARD_DROP_LAND + 2,
               F2_DASHBOARD_DROP_LAND + 10,
@@ -636,7 +650,7 @@ const RiskGraphHero = ({
 
             {/* Area fill */}
             <g transform={`translate(${-riskContentShift} 0)`}>
-              <path d={graphRiskAreaPath} fill="url(#f2-risk-area)" clipPath="url(#f2-reveal)" opacity={cardIn * 0.8} />
+              <path d={graphRiskAreaPath} fill="url(#f2-risk-area)" clipPath="url(#f2-reveal)" opacity={cardIn * 0.8 * (fadeAreaOnRiskDrop ? 1 - riskDrop : 1)} />
 
               {/* Glow trail */}
               <path
@@ -696,11 +710,12 @@ const RiskGraphHero = ({
           style={{
             position: 'absolute',
             inset: 0,
-            display: 'flex',
+            display: disableLightMode ? 'none' : 'flex',
             flexDirection: 'column',
             background: 'linear-gradient(180deg, #ffffff 0%, #f8f7fc 100%)',
             boxShadow: 'inset 0 0 0 1px rgba(124,58,237,0.14), inset 0 1px 0 rgba(255,255,255,0.9)',
             clipPath: `polygon(0 0, ${diagonalWipe}% 0, 0 ${diagonalWipe}%)`,
+            opacity: 1,
           }}
         >
           <div
@@ -813,7 +828,7 @@ const RiskGraphHero = ({
               </g>
 
               <g transform={`translate(${-riskContentShift} 0)`}>
-                <path d={graphRiskAreaPath} fill="url(#f2-risk-light-area)" clipPath="url(#f2-light-reveal)" opacity={cardIn * 0.9} />
+                <path d={graphRiskAreaPath} fill="url(#f2-risk-light-area)" clipPath="url(#f2-light-reveal)" opacity={cardIn * 0.9 * (fadeAreaOnRiskDrop ? 1 - riskDrop : 1)} />
 
                 <path
                   d={graphRiskPath}
@@ -2405,7 +2420,17 @@ const CertificateSlabContent = ({
   );
 };
 
-const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
+export const CourseOverviewLayer = ({
+  frame,
+  fps,
+  disableCardTilt = false,
+  originOverride,
+}: {
+  frame: number;
+  fps: number;
+  disableCardTilt?: boolean;
+  originOverride?: {left: number; top: number; width: number; height: number};
+}) => {
   const openProgress = smootherStep01((frame - F2_COURSE_OPEN_START) / (F2_COURSE_OPEN_END - F2_COURSE_OPEN_START));
   const shellSpring = spring({
     frame: Math.max(0, frame - F2_COURSE_OPEN_START),
@@ -2438,7 +2463,7 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
     return null;
   }
 
-  const origin = {left: 1086, top: 410, width: 444, height: 220};
+  const origin = originOverride ?? {left: 1086, top: 410, width: 444, height: 220};
   const target = {left: 166, top: 72, width: 1268, height: 858};
   const certificateTarget = {left: 300, top: 158, width: 1000, height: 610};
   const courseLeft = mix(origin.left, target.left, openProgress);
@@ -2517,7 +2542,9 @@ const CourseOverviewLayer = ({frame, fps}: {frame: number; fps: number}) => {
           borderRadius: radius,
           overflow: 'hidden',
           opacity: overlayDockReplicaVisible ? 1 : 0,
-          transform: `perspective(1800px) rotateX(${mix(6.5, 0.8, openProgress)}deg) rotateY(${mix(9, -1.2, openProgress)}deg) scale(${0.985 + Math.min(shellSpring, 1.04) * 0.015})`,
+          transform: disableCardTilt
+            ? `scale(${0.985 + Math.min(shellSpring, 1.04) * 0.015})`
+            : `perspective(1800px) rotateX(${mix(6.5, 0.8, openProgress)}deg) rotateY(${mix(9, -1.2, openProgress)}deg) scale(${0.985 + Math.min(shellSpring, 1.04) * 0.015})`,
           transformOrigin: '72% 54%',
           background:
             'linear-gradient(160deg, rgba(255,255,255,1) 0%, rgba(252,251,255,0.98) 48%, rgba(243,240,250,0.98) 100%)',
